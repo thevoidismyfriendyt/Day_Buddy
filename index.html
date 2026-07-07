@@ -603,9 +603,6 @@
 'use strict';
 
 /* ---------- Constants ---------- */
-const PROFILES_KEY = 'daybuddy_profiles_v1';
-const CURRENT_PROFILE_KEY = 'daybuddy_current_profile_v1';
-let STORAGE_KEY = null;
 const HOUR = 3600000, DAY = 86400000;
 const MORNING_ITEM_POOL = ['Make the bed','Drink a glass of water','Stretch it out','Open the curtains','Have a little breakfast','Peek at today\'s plan','Wash your face','Get dressed','Take your vitamins','Feed a pet','Air out the room','Write one intention for today'];
 const WINDDOWN_ITEMS = ['Dim the lights','Tuck the phone away','Jot one journal line','Tidy one small thing','Slip into comfy clothes','Take three slow breaths'];
@@ -762,86 +759,43 @@ function defaultState(){
 }
 
 let state = null;
-function load(){
-  try{
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if(!raw) return defaultState();
-    const parsed = JSON.parse(raw);
-    const fresh = defaultState();
-    return Object.assign(fresh, parsed, {
-      pet: Object.assign(fresh.pet, parsed.pet),
-      care: Object.assign(fresh.care, parsed.care),
-      moduleStats: Object.assign(fresh.moduleStats, parsed.moduleStats),
-      morning: Object.assign(fresh.morning, parsed.morning),
-      windDown: Object.assign(fresh.windDown, parsed.windDown),
-      tasks: Object.assign(fresh.tasks, parsed.tasks),
-      water: Object.assign(fresh.water, parsed.water),
-      focus: Object.assign(fresh.focus, parsed.focus),
-      mood: Object.assign(fresh.mood, parsed.mood),
-      collectibles: Object.assign(fresh.collectibles, parsed.collectibles),
-      checkins: Object.assign(fresh.checkins, parsed.checkins),
-      recap: Object.assign(fresh.recap, parsed.recap),
-      settings: Object.assign(fresh.settings, parsed.settings),
-      creature: Object.assign(fresh.creature, parsed.creature),
-      collection: Object.assign(fresh.collection, parsed.collection, {
-        discovered: Object.assign(fresh.collection.discovered, parsed.collection && parsed.collection.discovered)
-      })
-    });
-  }catch(e){ return defaultState(); }
+function mergeWithDefaults(parsed){
+  parsed = parsed || {};
+  const fresh = defaultState();
+  return Object.assign(fresh, parsed, {
+    pet: Object.assign(fresh.pet, parsed.pet),
+    care: Object.assign(fresh.care, parsed.care),
+    moduleStats: Object.assign(fresh.moduleStats, parsed.moduleStats),
+    morning: Object.assign(fresh.morning, parsed.morning),
+    windDown: Object.assign(fresh.windDown, parsed.windDown),
+    tasks: Object.assign(fresh.tasks, parsed.tasks),
+    water: Object.assign(fresh.water, parsed.water),
+    focus: Object.assign(fresh.focus, parsed.focus),
+    mood: Object.assign(fresh.mood, parsed.mood),
+    collectibles: Object.assign(fresh.collectibles, parsed.collectibles),
+    checkins: Object.assign(fresh.checkins, parsed.checkins),
+    recap: Object.assign(fresh.recap, parsed.recap),
+    settings: Object.assign(fresh.settings, parsed.settings),
+    creature: Object.assign(fresh.creature, parsed.creature),
+    collection: Object.assign(fresh.collection, parsed.collection, {
+      discovered: Object.assign(fresh.collection.discovered, parsed.collection && parsed.collection.discovered)
+    })
+  });
 }
-function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-
-/* ---------- Profiles / auth ---------- */
-function getProfiles(){
-  try{ return JSON.parse(localStorage.getItem(PROFILES_KEY)) || []; }
-  catch(e){ return []; }
+function save(){
+  fetch('/api/state', {
+    method:'PUT',
+    headers:{'Content-Type':'application/json'},
+    credentials:'same-origin',
+    keepalive:true,
+    body: JSON.stringify(state)
+  }).catch(()=>{});
 }
-function saveProfiles(list){ localStorage.setItem(PROFILES_KEY, JSON.stringify(list)); }
-function sanitizeProfileId(name){
+function slugify(name){
   return name.trim().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'') || 'buddy';
 }
-function randomSalt(){
-  if(window.crypto && window.crypto.getRandomValues){
-    const arr = new Uint32Array(4);
-    crypto.getRandomValues(arr);
-    return Array.from(arr).map(x=>x.toString(16)).join('');
-  }
-  return Math.random().toString(36).slice(2)+Date.now().toString(36);
-}
-function simpleHash(str){
-  let h1=1779033703,h2=3144134277,h3=1013904242,h4=2773480762;
-  for(let i=0;i<str.length;i++){
-    const k=str.charCodeAt(i);
-    h1=Math.imul(h1^k,597399067); h2=Math.imul(h2^k,2869860233);
-    h3=Math.imul(h3^k,951274213); h4=Math.imul(h4^k,2716044179);
-  }
-  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);
-  h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h3^(h3>>>13),3266489909);
-  h3=Math.imul(h3^(h3>>>16),2246822507)^Math.imul(h4^(h4>>>13),3266489909);
-  h4=Math.imul(h4^(h4>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
-  return [h1,h2,h3,h4].map(x=>(x>>>0).toString(16).padStart(8,'0')).join('');
-}
-async function hashPassword(password, salt){
-  const payload = salt+':'+password;
-  if(window.isSecureContext && window.crypto && window.crypto.subtle){
-    try{
-      const enc = new TextEncoder().encode(payload);
-      const buf = await crypto.subtle.digest('SHA-256', enc);
-      return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
-    }catch(e){ /* fall through to non-crypto hash */ }
-  }
-  return simpleHash(payload);
-}
-function createProfile(name, salt, hash){
-  const profiles = getProfiles();
-  let id = sanitizeProfileId(name);
-  let n = 2;
-  while(profiles.some(p=>p.id===id)){ id = sanitizeProfileId(name)+'_'+n; n++; }
-  const profile = {id, name: name.trim(), salt, hash};
-  profiles.push(profile);
-  saveProfiles(profiles);
-  return profile;
-}
+
+/* ---------- Auth (server-backed) ---------- */
 function isTestAccount(profile){
   return !!profile.name && profile.name.trim().toLowerCase() === 'test';
 }
@@ -863,19 +817,22 @@ function unlockEverythingForTestAccount(){
   SPECIES.forEach(s=>{ state.collection.discovered[s.id] = 3; });
   save();
 }
-function startApp(profile){
-  STORAGE_KEY = 'daybuddy_v1_'+profile.id;
+let currentProfile = null;
+async function startApp(profile){
   currentProfile = profile;
-  state = load();
+  let data = {};
+  try{
+    const res = await fetch('/api/state', {credentials:'same-origin'});
+    if(res.ok){ data = (await res.json()).data; }
+  }catch(e){ /* offline or server hiccup, fall back to defaults for this session */ }
+  state = mergeWithDefaults(data);
   if(isTestAccount(profile)) unlockEverythingForTestAccount();
-  localStorage.setItem(CURRENT_PROFILE_KEY, profile.id);
   document.getElementById('login-screen').setAttribute('hidden','');
   document.getElementById('app').removeAttribute('hidden');
   document.getElementById('current-profile-name').textContent = profile.name;
   applySettings();
   init();
 }
-let currentProfile = null;
 function showAuthTab(tab){
   const isLogin = tab==='login';
   document.getElementById('tab-login').classList.toggle('active', isLogin);
@@ -884,19 +841,28 @@ function showAuthTab(tab){
   document.getElementById('signup-panel').toggleAttribute('hidden', isLogin);
   document.getElementById('login-error').textContent = '';
 }
+async function postJson(url, body){
+  const res = await fetch(url, {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    credentials:'same-origin',
+    body: JSON.stringify(body||{})
+  });
+  let json = {};
+  try{ json = await res.json(); }catch(e){ /* no body */ }
+  return { ok: res.ok, data: json };
+}
 async function attemptLogin(){
   const errorEl = document.getElementById('login-error');
   const username = document.getElementById('login-username').value.trim();
   const password = document.getElementById('login-password').value;
   if(!username || !password){ errorEl.textContent = 'Enter your username and password.'; return; }
-  const profile = getProfiles().find(p=>p.name.toLowerCase()===username.toLowerCase());
-  if(!profile){ errorEl.textContent = 'No account found with that username.'; return; }
-  const hash = await hashPassword(password, profile.salt);
-  if(hash === profile.hash){
+  const { ok, data } = await postJson('/api/login', { username, password });
+  if(ok){
     errorEl.textContent = '';
-    startApp(profile);
+    await startApp(data);
   } else {
-    errorEl.textContent = "That password doesn't match. Try again.";
+    errorEl.textContent = data.error || 'Something went wrong, try again.';
     document.getElementById('login-password').value = '';
     document.getElementById('login-password').focus();
   }
@@ -908,15 +874,13 @@ async function attemptSignup(){
   const errorEl = document.getElementById('login-error');
   const name = nameInput.value.trim();
   if(!name){ errorEl.textContent = 'Please enter a username.'; return; }
-  if(getProfiles().some(p=>p.name.toLowerCase()===name.toLowerCase())){ errorEl.textContent = 'That username is taken, try another.'; return; }
   if(!pwInput.value || pwInput.value.length<4){ errorEl.textContent = 'Password should be at least 4 characters.'; return; }
   if(pwInput.value !== pw2Input.value){ errorEl.textContent = "Passwords don't match."; return; }
   errorEl.textContent = '';
-  const salt = randomSalt();
-  const hash = await hashPassword(pwInput.value, salt);
-  const profile = createProfile(name, salt, hash);
+  const { ok, data } = await postJson('/api/signup', { username: name, password: pwInput.value });
+  if(!ok){ errorEl.textContent = data.error || 'Something went wrong, try again.'; return; }
   nameInput.value=''; pwInput.value=''; pw2Input.value='';
-  startApp(profile);
+  await startApp(data);
 }
 function showLoginScreen(){
   document.getElementById('login-screen').removeAttribute('hidden');
@@ -1377,7 +1341,7 @@ function openMorningCustomize(){
   const draft = new Set(current);
   MORNING_ITEM_POOL.forEach(txt=>{
     const li = document.createElement('li');
-    const cbId = 'pool-'+sanitizeProfileId(txt);
+    const cbId = 'pool-'+slugify(txt);
     li.innerHTML = '<input type="checkbox" id="'+cbId+'" '+(draft.has(txt)?'checked':'')+'><label for="'+cbId+'">'+escapeHtml(txt)+'</label>';
     const input = li.querySelector('input');
     input.addEventListener('change', ()=>{
@@ -1811,17 +1775,10 @@ async function onChangePassword(){
   const current = document.getElementById('settings-current-password').value;
   const next = document.getElementById('settings-new-password').value;
   const next2 = document.getElementById('settings-new-password2').value;
-  const hash = await hashPassword(current, currentProfile.salt);
-  if(hash !== currentProfile.hash){ errorEl.textContent = 'Current password is incorrect.'; return; }
   if(!next || next.length<4){ errorEl.textContent = 'New password should be at least 4 characters.'; return; }
   if(next !== next2){ errorEl.textContent = "New passwords don't match."; return; }
-  const newSalt = randomSalt();
-  const newHash = await hashPassword(next, newSalt);
-  currentProfile.salt = newSalt;
-  currentProfile.hash = newHash;
-  const profiles = getProfiles();
-  const idx = profiles.findIndex(p=>p.id===currentProfile.id);
-  if(idx!==-1){ profiles[idx] = currentProfile; saveProfiles(profiles); }
+  const { ok, data } = await postJson('/api/change-password', { currentPassword: current, newPassword: next });
+  if(!ok){ errorEl.textContent = data.error || 'Something went wrong, try again.'; return; }
   document.getElementById('settings-current-password').value='';
   document.getElementById('settings-new-password').value='';
   document.getElementById('settings-new-password2').value='';
@@ -2012,8 +1969,8 @@ function init(){
   document.getElementById('recap-close').addEventListener('click', ()=>{
     document.getElementById('recap-modal').setAttribute('hidden','');
   });
-  document.getElementById('switch-profile-btn').addEventListener('click', ()=>{
-    localStorage.removeItem(CURRENT_PROFILE_KEY);
+  document.getElementById('switch-profile-btn').addEventListener('click', async ()=>{
+    await postJson('/api/logout', {});
     location.reload();
   });
   document.getElementById('morning-customize-btn').addEventListener('click', openMorningCustomize);
@@ -2067,9 +2024,13 @@ function init(){
     if(e.target.files[0]) onImportData(e.target.files[0]);
     e.target.value = '';
   });
-  document.getElementById('settings-reset-btn').addEventListener('click', ()=>{
+  document.getElementById('settings-reset-btn').addEventListener('click', async ()=>{
     if(confirm('This will erase your DayBuddy progress for this account. Continue?')){
-      localStorage.removeItem(STORAGE_KEY);
+      state = defaultState();
+      await fetch('/api/state', {
+        method:'PUT', headers:{'Content-Type':'application/json'},
+        credentials:'same-origin', body: JSON.stringify(state)
+      }).catch(()=>{});
       location.reload();
     }
   });
@@ -2098,14 +2059,16 @@ function init(){
   setTimeout(maybeShowRecap, 1500);
 }
 
-document.addEventListener('DOMContentLoaded', ()=>{
-  const currentId = localStorage.getItem(CURRENT_PROFILE_KEY);
-  const profile = currentId ? getProfiles().find(p=>p.id===currentId) : null;
-  if(profile){
-    startApp(profile);
-  } else {
-    showLoginScreen();
-  }
+document.addEventListener('DOMContentLoaded', async ()=>{
+  try{
+    const res = await fetch('/api/me', {credentials:'same-origin'});
+    if(res.ok){
+      const profile = await res.json();
+      await startApp(profile);
+      return;
+    }
+  }catch(e){ /* not logged in / server unreachable */ }
+  showLoginScreen();
 });
 })();
 </script>
