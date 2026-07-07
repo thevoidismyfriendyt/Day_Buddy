@@ -1,0 +1,2113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DayBuddy</title>
+<style>
+  :root{
+    --bg-top:#fdf6ec;
+    --bg-bottom:#eef3fb;
+    --card:#ffffff;
+    --card-border:#eee2d0;
+    --ink:#4a4036;
+    --ink-soft:#8a7f70;
+    --accent:#7fcb9e;
+    --accent-soft:#e3f5ea;
+    --energy:#f6b94c;
+    --mood:#ef9bb0;
+    --hydration:#6fb7e8;
+    --stage-fill:#b9e6c9;
+    --stage-accent:#7fcb9e;
+    --radius:18px;
+    --shadow:0 6px 20px rgba(90,70,40,0.08);
+  }
+  :root[data-theme="skyblue"]{ --accent:#5fa8d3; --accent-soft:#e2f0fa; --bg-top:#eaf6ff; --bg-bottom:#dbe9fb; }
+  :root[data-theme="cherry"]{ --accent:#e0607e; --accent-soft:#fbe4ea; --bg-top:#fff0f3; --bg-bottom:#fbe2ea; }
+  :root[data-theme="lavender"]{ --accent:#9b8cd6; --accent-soft:#ece7fb; --bg-top:#f5f0ff; --bg-bottom:#e9e3fa; }
+  :root[data-theme="sunset"]{ --accent:#f2994a; --accent-soft:#fdeadb; --bg-top:#fff3e6; --bg-bottom:#fbe3ce; }
+  :root[data-theme="mint"]{ --accent:#7fcb9e; --accent-soft:#e3f5ea; --bg-top:#fdf6ec; --bg-bottom:#eef3fb; }
+  :root[data-mode="dark"]{
+    --bg-top:#242220; --bg-bottom:#1b1a18; --card:#2c2a27; --card-border:#403c37;
+    --ink:#f1ece3; --ink-soft:#b6ada1; --accent-soft:#3a3530;
+  }
+  :root[data-mode="dark"][data-theme="skyblue"]{ --accent:#6fb8e0; --accent-soft:#25333d; }
+  :root[data-mode="dark"][data-theme="cherry"]{ --accent:#e87e97; --accent-soft:#3a2830; }
+  :root[data-mode="dark"][data-theme="lavender"]{ --accent:#ab9de3; --accent-soft:#302b40; }
+  :root[data-mode="dark"][data-theme="sunset"]{ --accent:#f2a25f; --accent-soft:#3a2f22; }
+  :root[data-mode="dark"][data-theme="mint"]{ --accent:#7fcb9e; --accent-soft:#243128; }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif;
+    color:var(--ink);
+    background:linear-gradient(180deg,var(--bg-top),var(--bg-bottom) 60%);
+    min-height:100vh;
+    padding-bottom:60px;
+    transition:background .3s ease, color .3s ease;
+  }
+  body.reduce-motion *{animation:none !important;}
+  #app{max-width:960px;margin:0 auto;padding:18px 16px 40px;}
+  header.top{
+    display:flex;align-items:center;justify-content:space-between;
+    margin-bottom:14px;flex-wrap:wrap;gap:8px;
+  }
+  header.top h1{
+    font-size:1.5rem;margin:0;letter-spacing:0.5px;
+    display:flex;align-items:center;gap:8px;
+  }
+  header.top h1 .paw{font-size:1.3rem;}
+  .care-badge{
+    display:flex;align-items:center;gap:10px;
+    background:var(--card);border:1px solid var(--card-border);
+    border-radius:999px;padding:6px 14px 6px 8px;box-shadow:var(--shadow);
+    font-size:0.85rem;
+  }
+  .care-badge .stage-icon{
+    width:30px;height:30px;border-radius:50%;
+    background:var(--stage-accent);display:flex;align-items:center;justify-content:center;
+    font-size:1rem;
+  }
+  .care-progress-wrap{width:120px;height:6px;background:#eee;border-radius:4px;overflow:hidden;}
+  .care-progress-bar{height:100%;background:var(--stage-accent);width:0%;transition:width .6s ease;}
+
+  section.card{
+    background:var(--card);border:1px solid var(--card-border);
+    border-radius:var(--radius);box-shadow:var(--shadow);
+    padding:16px 18px;margin-bottom:16px;
+  }
+
+  #pet-stage{
+    display:flex;flex-direction:column;align-items:center;
+    position:relative;padding:20px 10px 10px;overflow:hidden;
+  }
+  #speech-bubble{
+    background:var(--card);color:var(--ink);border:1px solid var(--card-border);border-radius:16px;
+    padding:8px 14px;font-size:0.92rem;max-width:320px;text-align:center;
+    box-shadow:var(--shadow);margin-bottom:6px;min-height:1.3em;
+    position:relative;transition:opacity .3s ease, background .3s ease, color .3s ease;
+  }
+  #speech-bubble.hidden-bubble{opacity:0;}
+  #pet-svg-wrap{width:220px;height:220px;position:relative;}
+  #pet-svg-wrap svg{width:100%;height:100%;overflow:visible;}
+  .pet-sway{transform-box:view-box;transform-origin:120px 150px;animation:sway 6s ease-in-out infinite;}
+  @keyframes sway{0%,100%{transform:rotate(-1.5deg);}50%{transform:rotate(1.5deg);}}
+  .pet-body{transform-box:view-box;transform-origin:120px 150px;animation:breathe 3.6s ease-in-out infinite;}
+  @keyframes breathe{0%,100%{transform:scale(1);}50%{transform:scale(1.02,0.985);}}
+  .blink{transform-box:fill-box;transform-origin:center;animation:blink 5.5s ease-in-out infinite;}
+  @keyframes blink{0%,92%,100%{transform:scaleY(1);}94%{transform:scaleY(0.1);}96%{transform:scaleY(1);}}
+  .wink-eye{transform-box:fill-box;transform-origin:center;animation:blink 2.4s ease-in-out infinite;}
+  .zzz{transform-box:fill-box;transform-origin:center;animation:floatz 2.6s ease-in infinite;}
+  @keyframes floatz{0%{opacity:0;transform:translateY(0) scale(0.8);}20%{opacity:1;}100%{opacity:0;transform:translateY(-26px) scale(1.15);}}
+  .sparkle{transform-box:fill-box;transform-origin:center;animation:sparkle 1.8s ease-in-out infinite;}
+  @keyframes sparkle{0%,100%{opacity:0.35;transform:scale(0.9);}50%{opacity:1;transform:scale(1.15);}}
+  .proud-pop{animation:proudpop .5s ease;}
+  @keyframes proudpop{0%{transform:scale(1);}40%{transform:scale(1.12);}100%{transform:scale(1);}}
+  .focus-ring{transform-box:view-box;animation:focusring 2.4s linear infinite;transform-origin:120px 150px;}
+  @keyframes focusring{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}
+  .tail-wag{transform-box:fill-box;transform-origin:0% 40%;animation:tailwag 1.6s ease-in-out infinite;}
+  @keyframes tailwag{0%,100%{transform:rotate(-7deg);}50%{transform:rotate(7deg);}}
+  .heart-pop{transform-box:fill-box;transform-origin:center;animation:heartpop 1s ease-in-out infinite;}
+  @keyframes heartpop{0%,100%{transform:scale(1);}50%{transform:scale(1.15);}}
+
+  #special-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden;}
+  .shooting-star{position:absolute;font-size:1.1rem;animation:shoot 1.6s linear forwards;}
+  @keyframes shoot{from{transform:translate(0,0);opacity:1;}to{transform:translate(-160px,120px);opacity:0;}}
+  .firefly{position:absolute;font-size:1rem;animation:firefly 3.2s ease-in-out forwards;}
+  @keyframes firefly{0%{opacity:0;transform:translate(0,0);}20%{opacity:1;}50%{transform:translate(20px,-30px);}80%{opacity:1;}100%{opacity:0;transform:translate(-10px,-60px);}}
+
+  .stat-bars{display:flex;gap:14px;margin-top:10px;flex-wrap:wrap;justify-content:center;}
+  .stat-bar{display:flex;flex-direction:column;align-items:center;gap:4px;width:84px;}
+  .stat-bar label{font-size:0.7rem;color:var(--ink-soft);}
+  .stat-track{width:100%;height:7px;background:#eee;border-radius:5px;overflow:hidden;}
+  .stat-fill{height:100%;border-radius:5px;transition:width .5s ease;}
+  .fill-energy{background:var(--energy);}
+  .fill-mood{background:var(--mood);}
+  .fill-hydration{background:var(--hydration);}
+
+  h2.module-title{font-size:1.05rem;margin:0 0 4px;display:flex;align-items:center;gap:8px;}
+  p.module-sub{margin:0 0 10px;color:var(--ink-soft);font-size:0.82rem;}
+  .streak-chip{
+    font-size:0.72rem;background:var(--accent-soft);color:#3f8a63;
+    padding:2px 8px;border-radius:999px;margin-left:auto;
+  }
+
+  #modules-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;}
+  #reorder-banner{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    background:var(--accent-soft);border:1px dashed var(--accent);border-radius:14px;
+    padding:10px 14px;margin-bottom:14px;font-size:0.85rem;color:var(--ink);
+  }
+  #reorder-banner[hidden]{display:none;}
+  #modules-grid.reorder-mode > section{cursor:grab;border:2px dashed var(--accent);transition:transform .15s ease, box-shadow .15s ease;}
+  #modules-grid.reorder-mode > section:active{cursor:grabbing;}
+  #modules-grid > section.dragging{opacity:0.45;}
+  #modules-grid > section.drag-over{box-shadow:0 0 0 3px var(--accent) inset;}
+
+  .checklist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;}
+  .checklist li{display:flex;align-items:center;gap:8px;font-size:0.9rem;}
+  .checklist li.done label{text-decoration:line-through;color:var(--ink-soft);}
+  .checklist input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent);}
+
+  .task-row{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;}
+  .task-row input[type=text]{flex:1;min-width:120px;padding:7px 10px;border-radius:10px;border:1px solid var(--card-border);font-size:0.88rem;}
+  .task-row select{padding:7px 8px;border-radius:10px;border:1px solid var(--card-border);font-size:0.85rem;}
+  .task-row button, .btn{
+    background:var(--accent);color:#fff;border:none;border-radius:10px;
+    padding:7px 14px;font-size:0.85rem;cursor:pointer;transition:transform .15s ease, opacity .15s ease;
+  }
+  .task-row button:hover, .btn:hover{opacity:0.9;transform:translateY(-1px);}
+  .task-list{list-style:none;margin:0;padding:0;max-height:190px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;}
+  .task-list li{display:flex;align-items:center;gap:8px;font-size:0.88rem;padding:4px 0;border-bottom:1px dashed #f0e9dc;}
+  .task-list li.done span.txt{text-decoration:line-through;color:var(--ink-soft);}
+  .size-tag{font-size:0.68rem;padding:1px 6px;border-radius:8px;background:#f2ede2;color:var(--ink-soft);}
+  .task-list li button.del{margin-left:auto;background:none;border:none;color:#c98;cursor:pointer;font-size:0.9rem;}
+
+  .water-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+  .water-count{font-size:1.4rem;}
+  .glass{font-size:1.2rem;}
+
+  .focus-display{text-align:center;}
+  .focus-time{font-size:2.2rem;margin:6px 0;font-variant-numeric:tabular-nums;}
+  .focus-controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;align-items:center;}
+  .focus-controls select{padding:6px 8px;border-radius:10px;border:1px solid var(--card-border);}
+
+  .mood-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;}
+  .mood-emoji{
+    font-size:1.7rem;background:none;border:1px solid var(--card-border);
+    border-radius:14px;padding:8px 12px;cursor:pointer;transition:transform .15s ease, background .15s ease;
+  }
+  .mood-emoji:hover{transform:translateY(-2px);background:var(--accent-soft);}
+  .mood-recent{font-size:0.8rem;color:var(--ink-soft);text-align:center;margin-top:8px;}
+
+  #collectibles-panel .items{display:flex;flex-wrap:wrap;gap:10px;}
+  .collectible{
+    width:76px;text-align:center;font-size:0.7rem;color:var(--ink-soft);
+    border:1px solid var(--card-border);border-radius:12px;padding:8px 4px;cursor:pointer;
+    background:#fbfaf6;transition:transform .15s ease;
+  }
+  .collectible:hover{transform:translateY(-2px);}
+  .collectible .glyph{font-size:1.5rem;display:block;margin-bottom:4px;}
+  .collectible.locked{filter:grayscale(1);opacity:0.45;cursor:default;}
+  .collectible.locked:hover{transform:none;}
+  .collectible.equipped{border-color:var(--accent);background:var(--accent-soft);color:#3f8a63;}
+
+  #recap-modal, #morning-customize-modal{
+    position:fixed;inset:0;background:rgba(60,50,30,0.35);
+    display:flex;align-items:center;justify-content:center;z-index:50;padding:16px;
+  }
+  #recap-modal[hidden], #morning-customize-modal[hidden]{display:none;}
+  .recap-box{
+    background:var(--card);color:var(--ink);border-radius:20px;padding:24px;max-width:380px;width:100%;
+    box-shadow:0 12px 40px rgba(0,0,0,0.2);text-align:center;
+  }
+  .recap-box h3{margin-top:0;}
+  .recap-stats{text-align:left;margin:14px 0;font-size:0.9rem;line-height:1.7;}
+  .recap-stats b{color:var(--ink);}
+
+  footer.settings{text-align:center;margin-top:10px;}
+  footer.settings button{
+    background:none;border:none;color:var(--ink-soft);font-size:0.75rem;
+    text-decoration:underline;cursor:pointer;
+  }
+
+  #login-screen{max-width:380px;margin:70px auto;text-align:center;}
+  #login-screen h1{margin-top:0;}
+  #login-screen p{color:var(--ink-soft);font-size:0.9rem;}
+
+  .auth-tabs{display:flex;gap:4px;margin:16px 0 18px;background:var(--accent-soft);border-radius:12px;padding:4px;}
+  .auth-tab{
+    flex:1;background:none;border:none;padding:8px 0;border-radius:9px;
+    font-size:0.9rem;color:var(--ink-soft);cursor:pointer;transition:background .15s ease, color .15s ease;
+  }
+  .auth-tab.active{background:var(--card);color:var(--ink);font-weight:600;box-shadow:var(--shadow);}
+  .auth-panel{display:flex;flex-direction:column;gap:8px;}
+  .auth-panel[hidden]{display:none;}
+  .auth-panel input{padding:9px 12px;border-radius:10px;border:1px solid var(--card-border);font-size:0.9rem;}
+
+  .profile-chip{
+    display:flex;align-items:center;gap:8px;background:var(--card);
+    border:1px solid var(--card-border);border-radius:999px;padding:6px 12px;
+    font-size:0.8rem;box-shadow:var(--shadow);
+  }
+  .profile-chip button{
+    background:none;border:none;color:var(--ink-soft);font-size:0.72rem;
+    text-decoration:underline;cursor:pointer;padding:0;
+  }
+
+  .gear-btn{
+    background:var(--card);border:1px solid var(--card-border);border-radius:50%;
+    width:38px;height:38px;font-size:1.1rem;cursor:pointer;box-shadow:var(--shadow);
+    display:flex;align-items:center;justify-content:center;
+  }
+
+  #settings-modal{
+    position:fixed;inset:0;background:rgba(30,25,20,0.4);
+    display:flex;align-items:center;justify-content:center;z-index:60;padding:16px;
+  }
+  #settings-modal[hidden]{display:none;}
+  .settings-box{
+    background:var(--card);border-radius:20px;padding:22px 24px;max-width:440px;width:100%;
+    max-height:88vh;overflow-y:auto;box-shadow:0 12px 40px rgba(0,0,0,0.25);
+  }
+  .settings-box h3{margin-top:0;}
+  .modal-x{
+    background:none;border:none;font-size:1.1rem;color:var(--ink-soft);
+    cursor:pointer;line-height:1;padding:4px 6px;border-radius:8px;
+  }
+  .modal-x:hover{background:var(--accent-soft);color:var(--ink);}
+  .settings-section{margin-bottom:20px;}
+  .settings-section h4{margin:0 0 8px;font-size:0.9rem;color:var(--ink-soft);text-transform:uppercase;letter-spacing:0.5px;}
+  .theme-swatches{display:flex;gap:10px;flex-wrap:wrap;}
+  .theme-swatch{
+    width:38px;height:38px;border-radius:50%;cursor:pointer;border:3px solid transparent;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .theme-swatch.active{border-color:var(--ink);}
+  .mode-toggle-row, .setting-row{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    font-size:0.9rem;margin-bottom:10px;
+  }
+  .setting-row input[type=number]{width:56px;padding:5px 8px;border-radius:8px;border:1px solid var(--card-border);}
+  .switch{position:relative;width:42px;height:24px;flex-shrink:0;}
+  .switch input{opacity:0;width:0;height:0;}
+  .switch .slider{
+    position:absolute;inset:0;background:#ccc;border-radius:999px;cursor:pointer;transition:background .2s ease;
+  }
+  .switch .slider:before{
+    content:'';position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:transform .2s ease;
+  }
+  .switch input:checked + .slider{background:var(--accent);}
+  .switch input:checked + .slider:before{transform:translateX(18px);}
+  .settings-actions{display:flex;flex-wrap:wrap;gap:8px;}
+  .settings-actions button{
+    background:var(--accent-soft);color:var(--ink);border:1px solid var(--card-border);
+    border-radius:10px;padding:7px 12px;font-size:0.82rem;cursor:pointer;
+  }
+  .settings-actions button.danger{background:#f6dede;color:#a13c3c;}
+  #settings-error, #settings-success{font-size:0.8rem;min-height:1.1em;margin-top:6px;}
+  #settings-error{color:#c0392b;}
+  #settings-success{color:#3f8a63;}
+
+  #gallery-modal{
+    position:fixed;inset:0;background:rgba(30,25,20,0.4);
+    display:flex;align-items:center;justify-content:center;z-index:60;padding:16px;
+  }
+  #gallery-modal[hidden]{display:none;}
+  .gallery-box{
+    background:var(--card);color:var(--ink);border-radius:20px;padding:22px 24px;max-width:640px;width:100%;
+    max-height:88vh;overflow-y:auto;box-shadow:0 12px 40px rgba(0,0,0,0.25);
+  }
+  .gallery-box h3{margin-top:0;}
+  .gallery-sub{color:var(--ink-soft);font-size:0.85rem;margin-top:-6px;}
+  .gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px;margin:16px 0;}
+  .gallery-card{
+    border:1px solid var(--card-border);border-radius:14px;padding:10px 8px;text-align:center;background:var(--accent-soft);
+  }
+  .gallery-card.mystery{opacity:0.6;}
+  .gallery-card .gc-name{font-size:0.82rem;font-weight:600;margin-bottom:4px;min-height:1.1em;}
+  .gallery-card .gc-stages{display:flex;justify-content:center;gap:3px;}
+  .gallery-card .gc-stages svg{width:34px;height:34px;}
+  .gallery-card .gc-mystery-icon{font-size:1.8rem;padding:18px 0;color:var(--ink-soft);}
+  .gc-stage-btn{
+    background:none;border:2px solid transparent;border-radius:8px;padding:0;cursor:pointer;line-height:0;
+  }
+  .gc-stage-btn:hover{border-color:var(--card-border);}
+  .gc-stage-btn.active{border-color:var(--accent);background:var(--accent-soft);}
+  .gc-switch-btn{
+    margin-top:8px;background:var(--card);border:1px solid var(--card-border);color:var(--ink);
+    border-radius:8px;padding:5px 8px;font-size:0.72rem;cursor:pointer;width:100%;
+  }
+  .gc-switch-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent);}
+  .gc-active{margin-top:8px;font-size:0.72rem;color:var(--ink-soft);font-style:italic;}
+  .gallery-hatch{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    border-top:1px solid var(--card-border);padding-top:14px;margin-top:6px;
+  }
+  .gallery-hatch p{margin:0;font-size:0.85rem;color:var(--ink-soft);max-width:380px;}
+
+  .customize-link{
+    background:none;border:none;color:var(--ink-soft);font-size:0.72rem;
+    text-decoration:underline;cursor:pointer;margin-left:auto;padding:0;
+  }
+  .pool-list{list-style:none;margin:12px 0;padding:0;text-align:left;max-height:280px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;}
+  .pool-list li{display:flex;align-items:center;gap:8px;font-size:0.88rem;}
+  .pool-hint{font-size:0.78rem;color:var(--ink-soft);}
+
+  @media (max-width:480px){
+    #pet-svg-wrap{width:180px;height:180px;}
+    .stat-bar{width:70px;}
+  }
+</style>
+</head>
+<body>
+
+<div id="login-screen" class="card">
+  <h1><span class="paw">🐾</span> DayBuddy</h1>
+
+  <div class="auth-tabs">
+    <button class="auth-tab active" id="tab-login">Log In</button>
+    <button class="auth-tab" id="tab-signup">Sign Up</button>
+  </div>
+
+  <div id="login-panel" class="auth-panel">
+    <input type="text" id="login-username" placeholder="Username" maxlength="24" autocomplete="username">
+    <input type="password" id="login-password" placeholder="Password" maxlength="64" autocomplete="current-password">
+    <button class="btn" id="login-submit-btn">Log In</button>
+  </div>
+
+  <div id="signup-panel" class="auth-panel" hidden>
+    <input type="text" id="new-profile-input" placeholder="Username" maxlength="24" autocomplete="username">
+    <input type="password" id="new-profile-password" placeholder="Password" maxlength="64" autocomplete="new-password">
+    <input type="password" id="new-profile-password2" placeholder="Confirm password" maxlength="64" autocomplete="new-password">
+    <button class="btn" id="new-profile-btn">Create Account</button>
+  </div>
+
+  <div id="login-error" class="pool-hint" style="color:#c0392b;min-height:1.2em;margin-top:10px;"></div>
+</div>
+
+<div id="app" hidden>
+
+  <header class="top">
+    <h1><span class="paw">🐾</span> DayBuddy</h1>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <div class="profile-chip">
+        <span id="current-profile-name"></span>
+        <button id="switch-profile-btn">Switch</button>
+      </div>
+      <div class="care-badge">
+        <div class="stage-icon" id="stage-icon">🥚</div>
+        <div>
+          <div id="stage-name" style="font-weight:600;">Hatchling</div>
+          <div class="care-progress-wrap"><div class="care-progress-bar" id="stage-progress"></div></div>
+          <div id="stage-streak" style="font-size:0.68rem;color:var(--ink-soft);margin-top:2px;">🔥 0 day streak</div>
+        </div>
+      </div>
+      <button class="gear-btn" id="gallery-open-btn" title="Creature Gallery">📖</button>
+      <button class="gear-btn" id="settings-open-btn" title="Settings">⚙️</button>
+    </div>
+  </header>
+
+  <section class="card" id="pet-stage">
+    <div id="speech-bubble">Hi, I'm getting settled in...</div>
+    <div id="pet-svg-wrap"></div>
+    <div id="special-layer"></div>
+    <div class="stat-bars">
+      <div class="stat-bar">
+        <label>Energy</label>
+        <div class="stat-track"><div class="stat-fill fill-energy" id="bar-energy"></div></div>
+      </div>
+      <div class="stat-bar">
+        <label>Mood</label>
+        <div class="stat-track"><div class="stat-fill fill-mood" id="bar-mood"></div></div>
+      </div>
+      <div class="stat-bar">
+        <label>Hydration</label>
+        <div class="stat-track"><div class="stat-fill fill-hydration" id="bar-hydration"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <div id="reorder-banner" hidden>
+    <span>🔀 Drag panels to reorder them. They'll stay in this same area.</span>
+    <button class="btn" id="reorder-done-btn">Done</button>
+  </div>
+
+  <div id="modules-grid">
+
+    <section class="card" id="module-morning">
+      <h2 class="module-title">🌅 Morning Routine <span class="streak-chip" id="morning-streak">0 day streak</span>
+        <button class="customize-link" id="morning-customize-btn">Customize</button>
+      </h2>
+      <p class="module-sub">Ease into the day together.</p>
+      <ul class="checklist" id="morning-list"></ul>
+    </section>
+
+    <section class="card" id="module-windDown">
+      <h2 class="module-title">🌙 Wind-Down <span class="streak-chip" id="windDown-streak">0 day streak</span></h2>
+      <p class="module-sub">Settle in for the night.</p>
+      <ul class="checklist" id="windDown-list"></ul>
+    </section>
+
+    <section class="card" id="module-tasks">
+      <h2 class="module-title">✅ Tasks <span class="streak-chip" id="tasks-streak">0 day streak</span></h2>
+      <p class="module-sub">Anything you're working on today.</p>
+      <div class="task-row">
+        <input type="text" id="task-input" placeholder="Add a task...">
+        <select id="task-size">
+          <option value="small">Small</option>
+          <option value="medium" selected>Medium</option>
+          <option value="large">Large</option>
+        </select>
+        <button id="task-add">Add</button>
+      </div>
+      <ul class="task-list" id="task-list"></ul>
+    </section>
+
+    <section class="card" id="module-water">
+      <h2 class="module-title">💧 Hydration <span class="streak-chip" id="water-streak">0 day streak</span></h2>
+      <p class="module-sub">A little water goes a long way.</p>
+      <div class="water-row">
+        <span class="water-count"><span class="glass">🥤</span> <span id="water-count">0</span> today</span>
+        <button class="btn" id="water-log">I drank water</button>
+      </div>
+    </section>
+
+    <section class="card" id="module-focus">
+      <h2 class="module-title">🎯 Focus Session <span class="streak-chip" id="focus-streak">0 day streak</span></h2>
+      <p class="module-sub">Your buddy will nap alongside you.</p>
+      <div class="focus-display">
+        <div class="focus-time" id="focus-time">25:00</div>
+        <div class="focus-controls">
+          <select id="focus-duration">
+            <option value="15">15 min</option>
+            <option value="25" selected>25 min</option>
+            <option value="45">45 min</option>
+          </select>
+          <button class="btn" id="focus-start">Start</button>
+          <button class="btn" id="focus-pause" style="background:#d8c9a3;">Pause</button>
+          <button class="btn" id="focus-reset" style="background:#e3b3b3;">Reset</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="module-mood">
+      <h2 class="module-title">💬 Mood Check-in <span class="streak-chip" id="mood-streak">0 day streak</span></h2>
+      <p class="module-sub">How's it going right now?</p>
+      <div class="mood-row" id="mood-row"></div>
+      <div class="mood-recent" id="mood-recent"></div>
+    </section>
+
+  </div>
+
+  <section class="card" id="collectibles-panel">
+    <h2 class="module-title">🎁 Collectibles</h2>
+    <p class="module-sub">Unlocked pieces your buddy can wear. Tap to equip or unequip.</p>
+    <div class="items" id="collectibles-items"></div>
+  </section>
+
+
+</div>
+
+<div id="recap-modal" hidden>
+  <div class="recap-box">
+    <h3>📋 Your week with DayBuddy</h3>
+    <div class="recap-stats" id="recap-stats"></div>
+    <button class="btn" id="recap-close">Sounds good</button>
+  </div>
+</div>
+
+<div id="morning-customize-modal" hidden>
+  <div class="recap-box">
+    <h3>🌅 Pick your morning routine</h3>
+    <p class="pool-hint">Choose exactly 6 steps that fit your mornings.</p>
+    <ul class="pool-list" id="morning-pool-list"></ul>
+    <div class="pool-hint" id="morning-pool-count"></div>
+    <div style="display:flex;gap:8px;justify-content:center;margin-top:12px;">
+      <button class="btn" id="morning-customize-save">Save</button>
+      <button class="btn" id="morning-customize-cancel" style="background:#e3b3b3;">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="settings-modal" hidden>
+  <div class="settings-box">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <h3>⚙️ Settings</h3>
+      <button class="modal-x" id="settings-x-btn" aria-label="Close settings">✕</button>
+    </div>
+
+    <div class="settings-section">
+      <h4>Theme</h4>
+      <div class="theme-swatches" id="theme-swatches"></div>
+    </div>
+
+    <div class="settings-section">
+      <h4>Appearance</h4>
+      <div class="mode-toggle-row">
+        <span>Dark mode</span>
+        <label class="switch"><input type="checkbox" id="dark-mode-toggle"><span class="slider"></span></label>
+      </div>
+      <div class="mode-toggle-row">
+        <span>Reduce motion</span>
+        <label class="switch"><input type="checkbox" id="reduce-motion-toggle"><span class="slider"></span></label>
+      </div>
+      <div class="mode-toggle-row">
+        <span>Panel order</span>
+        <button class="btn" id="reorder-panels-btn" style="padding:6px 12px;">🔀 Reorder panels</button>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <h4>Buddy behavior</h4>
+      <div class="setting-row">
+        <span>Random check-ins</span>
+        <label class="switch"><input type="checkbox" id="checkins-enabled-toggle"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <span>Check-ins per day</span>
+        <input type="number" id="checkins-per-day" min="1" max="6">
+      </div>
+      <div class="setting-row">
+        <span>Special moments (shooting stars, fireflies)</span>
+        <label class="switch"><input type="checkbox" id="special-moments-toggle"><span class="slider"></span></label>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <h4>Account</h4>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;">
+        <input type="password" id="settings-current-password" placeholder="Current password" autocomplete="current-password">
+        <input type="password" id="settings-new-password" placeholder="New password" autocomplete="new-password">
+        <input type="password" id="settings-new-password2" placeholder="Confirm new password" autocomplete="new-password">
+        <button class="btn" id="settings-change-password-btn" style="align-self:flex-start;">Change password</button>
+      </div>
+      <div class="settings-actions">
+        <button id="settings-export-btn">⬇ Export data</button>
+        <button id="settings-import-btn">⬆ Import data</button>
+        <input type="file" id="settings-import-file" accept="application/json" hidden>
+        <button class="danger" id="settings-reset-btn">Reset this account's data</button>
+      </div>
+    </div>
+
+    <div id="settings-error"></div>
+    <div id="settings-success"></div>
+
+    <div style="text-align:right;margin-top:10px;">
+      <button class="btn" id="settings-close-btn">Done</button>
+    </div>
+  </div>
+</div>
+
+<div id="gallery-modal" hidden>
+  <div class="gallery-box">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <h3>📖 Creature Gallery</h3>
+      <button class="modal-x" id="gallery-x-btn" aria-label="Close gallery">✕</button>
+    </div>
+    <p class="gallery-sub">Egg → Young → Grown → Elder. Ages you haven't reached yet stay hidden, no spoilers.</p>
+    <div class="gallery-hatch" id="gallery-preview-row" hidden>
+      <p>Test account: tap any unlocked age on your current creature's row to preview it.</p>
+      <button class="btn" id="gallery-preview-clear-btn" style="background:#e3b3b3;">Show real progress</button>
+    </div>
+    <div class="gallery-grid" id="gallery-grid"></div>
+    <div class="gallery-hatch">
+      <p id="gallery-hatch-hint">Raise your current buddy to Elder to unlock a new egg.</p>
+      <button class="btn" id="gallery-hatch-btn" disabled>🥚 Hatch a New Egg</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- Constants ---------- */
+const PROFILES_KEY = 'daybuddy_profiles_v1';
+const CURRENT_PROFILE_KEY = 'daybuddy_current_profile_v1';
+let STORAGE_KEY = null;
+const HOUR = 3600000, DAY = 86400000;
+const MORNING_ITEM_POOL = ['Make the bed','Drink a glass of water','Stretch it out','Open the curtains','Have a little breakfast','Peek at today\'s plan','Wash your face','Get dressed','Take your vitamins','Feed a pet','Air out the room','Write one intention for today'];
+const WINDDOWN_ITEMS = ['Dim the lights','Tuck the phone away','Jot one journal line','Tidy one small thing','Slip into comfy clothes','Take three slow breaths'];
+const MOOD_OPTIONS = [
+  {emoji:'😄', label:'great', value:9},
+  {emoji:'🙂', label:'good', value:6},
+  {emoji:'😐', label:'okay', value:0},
+  {emoji:'🙁', label:'low', value:-4},
+  {emoji:'😢', label:'rough', value:-7}
+];
+
+const COLLECTIBLES = [
+  {id:'bow', name:'Tiny Bow', glyph:'🎀', slot:'head', desc:'A little bow for a little friend.', unlocked:s=>s.care.maxStreak>=3},
+  {id:'sunhat', name:'Sunhat', glyph:'👒', slot:'head', desc:'Reached the Juvenile stage.', unlocked:s=>stageIndex(s)>=1},
+  {id:'scarf', name:'Little Scarf', glyph:'🧣', slot:'neck', desc:'A 14-day streak, cozy.', unlocked:s=>s.care.maxStreak>=14},
+  {id:'book', name:'Book Charm', glyph:'📖', slot:'chest', desc:'20 mood check-ins logged.', unlocked:s=>s.moduleStats.mood.totalCompletions>=20},
+  {id:'star', name:'Star Pin', glyph:'⭐', slot:'chest', desc:'Reached the Adult stage.', unlocked:s=>stageIndex(s)>=2},
+  {id:'compass', name:'Compass', glyph:'🧭', slot:'back', desc:'50 tasks completed.', unlocked:s=>s.moduleStats.tasks.totalCompletions>=50},
+  {id:'boots', name:'Rain Boots', glyph:'👢', slot:'back', desc:'50 water logs.', unlocked:s=>s.moduleStats.water.totalCompletions>=50},
+  {id:'cloak', name:'Elder Cloak', glyph:'🧥', slot:'back', desc:'Reached the Elder stage.', unlocked:s=>stageIndex(s)>=3}
+];
+
+const STAGES = [
+  {key:'egg', name:'Egg', icon:'🥚', minDays:0},
+  {key:'young', name:'Young', icon:'🐣', minDays:7},
+  {key:'grown', name:'Grown', icon:'🐥', minDays:30},
+  {key:'elder', name:'Elder', icon:'🦉', minDays:100}
+];
+
+/* Each species: distinct silhouette (shape) + accessory + eye count, so creatures
+   read as genuinely different animals rather than palette swaps of one blob. */
+const SPECIES = [
+  {id:'blob',    name:'Mossling',   shape:'blob',    accessory:'none',   eyeCount:2, mouth:'smile', egg:'#bcead0', eggSpeckle:'#7fcb9e',
+    stages:[{fill:'#cdeedb',accent:'#7fcb9e'},{fill:'#a3ddbe',accent:'#4f9d76'},{fill:'#7fcb9e',accent:'#2f7752'}]},
+  {id:'puff',    name:'Cloudle',    shape:'round',   accessory:'ears',   eyeCount:2, mouth:'smile', egg:'#dbe9fb', eggSpeckle:'#a9c8ef',
+    stages:[{fill:'#e6f1fd',accent:'#a9c8ef'},{fill:'#bcdaf6',accent:'#6fa3dd'},{fill:'#8fc0ea',accent:'#3f78b3'}]},
+  {id:'imp',     name:'Emberkin',   shape:'round',   accessory:'horns',  eyeCount:2, mouth:'fang',  egg:'#fbdccb', eggSpeckle:'#f2a066',
+    stages:[{fill:'#fbdccb',accent:'#f2a066'},{fill:'#f6b98c',accent:'#df7f3a'},{fill:'#ec8f4d',accent:'#b8571c'}]},
+  {id:'ghost',   name:'Driftling',  shape:'balloon', accessory:'none',  eyeCount:2, mouth:'o',     egg:'#e7defa', eggSpeckle:'#c4aef0',
+    stages:[{fill:'#efe8fb',accent:'#c4aef0'},{fill:'#d9c6f5',accent:'#a37de3'},{fill:'#bfa0ec',accent:'#7c4bc7'}]},
+  {id:'cyclops', name:'Ojo',        shape:'round',   accessory:'none',   eyeCount:1, mouth:'smile', egg:'#e3d3f5', eggSpeckle:'#b98be0',
+    stages:[{fill:'#e9dcf7',accent:'#b98be0'},{fill:'#d3b4ec',accent:'#9955c9'},{fill:'#bd8de0',accent:'#7a2ea8'}]},
+  {id:'spiky',   name:'Cragby',     shape:'square',  accessory:'spikes', eyeCount:2, mouth:'smile', egg:'#d6dde6',eggSpeckle:'#98a9bd',
+    stages:[{fill:'#dde3ea',accent:'#98a9bd'},{fill:'#b9c5d3',accent:'#647b93'},{fill:'#93a5ba',accent:'#3d5065'}]},
+  {id:'bat',     name:'Nocturn',    shape:'round',   accessory:'bigears',eyeCount:2, mouth:'fang',  egg:'#d6cdf0', eggSpeckle:'#8f7bd1',
+    stages:[{fill:'#ded5f5',accent:'#8f7bd1'},{fill:'#b8a5e8',accent:'#6449b8'},{fill:'#9a82db',accent:'#432f8a'}]},
+  {id:'sprout',  name:'Leaflet',    shape:'oval',    accessory:'leaf',   eyeCount:2, mouth:'smile', egg:'#d3ecc7', eggSpeckle:'#8fc76a',
+    stages:[{fill:'#ddf0d0',accent:'#8fc76a'},{fill:'#b4de95',accent:'#5f9e3d'},{fill:'#8fc76a',accent:'#3e6e24'}]},
+  {id:'cloud',   name:'Windup',     shape:'round',   accessory:'antenna',eyeCount:2, mouth:'smile', egg:'#cfeaf7', eggSpeckle:'#7fc4e6',
+    stages:[{fill:'#dcf1fa',accent:'#7fc4e6'},{fill:'#a9dcf1',accent:'#3f9dcb'},{fill:'#7fc4e6',accent:'#1f6f96'}]},
+  {id:'dot',     name:'Peachlet',   shape:'oval',    accessory:'none',   eyeCount:2, mouth:'tiny',  egg:'#fbe4cf', eggSpeckle:'#f2b877',
+    stages:[{fill:'#fbe9d8',accent:'#f2b877'},{fill:'#f6cf9e',accent:'#dd9142'},{fill:'#f2b877',accent:'#a85f1c'}]}
+];
+
+const THEMES = [
+  {id:'mint', name:'Mint', swatch:'#7fcb9e'},
+  {id:'skyblue', name:'Sky Blue', swatch:'#5fa8d3'},
+  {id:'cherry', name:'Cherry', swatch:'#e0607e'},
+  {id:'lavender', name:'Lavender', swatch:'#9b8cd6'},
+  {id:'sunset', name:'Sunset', swatch:'#f2994a'}
+];
+
+/* ---------- Flavor text pools ---------- */
+const FLAVOR = {
+  wake: ["Morning! Ready when you are.","Mm, is it morning already? Let's do this.","Stretching my little legs, good morning.","Here we go, one step at a time.","Rise and shine, buddy."],
+  morningStep: ["Nice, feeling a bit more awake now.","That helped, thank you.","Ooh, good one.","Little by little, here we go.","Feeling brighter already."],
+  morningComplete: ["Fully awake and feeling great!","That's the whole routine, love it.","We're off to a good start today.","All done, I feel bouncy!","Ready to take on the day with you."],
+  windDownStep: ["Mmm, getting cozy.","That's nice and calm.","Feeling sleepier already.","Good, slow and steady.","Winding down nicely."],
+  windDownComplete: ["Sleepy time... goodnight.","That was a lovely wind-down.","Off to dreamland, see you tomorrow.","So calm now... zzz.","Thank you for the gentle evening."],
+  taskSmall: ["Nice, one small thing done.","Little wins count too!","Tidy, that's satisfying.","Good, that's off your plate.","Small step, still a step."],
+  taskMedium: ["That's a solid one, well done.","Good chunk of work there!","Nice progress on that.","That felt like a real task, nice job.","Proud of that one."],
+  taskLarge: ["Whoa, big one down! Amazing.","That was a lot, and you did it!","Huge win, I'm impressed.","That's the big rock moved, nice work.","Look at you go!"],
+  water: ["Ahh, refreshing.","Thank you for that, feeling better.","Glug glug, much better.","Hydration station, love it.","That hit the spot."],
+  focusStart: ["Okay, I'll nap right here beside you.","Curling up close, go focus.","I'll keep you company quietly.","Settling in for a cozy focus session.","Here with you, take your time."],
+  focusEnd: ["That was a great session, proud of you!","Look at you go, focus champion!","We did it, that felt productive.","Waking up proud of you.","Nicely focused, well done."],
+  moodHappy: ["Love that energy!","That makes me happy too.","Yay, glad to hear it!","Your good mood is contagious.","Wonderful, let's keep that going."],
+  moodOkay: ["Good, steady days are good days.","Noted, thanks for checking in.","Okay is perfectly fine.","Appreciate you sharing that.","Steady as it goes."],
+  moodMeh: ["That's alright, some days are like that.","Thanks for telling me, I'm here.","Okay, let's take it easy then.","No pressure, we'll get through it.","Sending you a little comfort."],
+  moodSad: ["I'm here with you, that's rough.","Sending you a gentle nuzzle.","That sounds hard, take it slow.","No rush today, just breathe.","I'm right here beside you."],
+  idleDefault: ["Just hanging out with you today.","La la la, nice day, isn't it.","Whatcha up to?","Here whenever you need me.","Just vibing over here."],
+  idleWater: ["Feeling nice and refreshed lately.","Water really is the best, huh.","Staying hydrated feels great.","",""],
+  idleJournal: ["Keeping my little book close today.","Got some thoughts jotted down.","Journaling really suits us.","",""],
+  idleMorning: ["Love starting the day together.","Mornings are kind of our thing now.","Feeling like an early riser lately.","",""],
+  idleWindDown: ["Evenings feel so calm lately.","Winding down has become our ritual.","Feeling peaceful tonight.","",""],
+  idleTasks: ["On a roll with tasks lately!","Getting things done feels good.","Checklist champion energy today.","",""],
+  idleFocus: ["Focus sessions have been our jam.","Feeling extra sharp lately.","Ready for another deep-work moment.","",""],
+  checkinGeneric: ["Just checking in on you.","Hey, how's your day going?","No pressure, just saying hi.","Thinking of you, friend."],
+  checkinWater: ["Maybe a sip of water?","Water break, if you feel like it.","Just a gentle nudge: stay hydrated."],
+  checkinStretch: ["Stretch break? No pressure.","Maybe wiggle around a little?","A tiny stretch might feel nice."],
+  checkinBreath: ["Quick breath with me?","Maybe a slow breath or two?","Just a moment to breathe, if you'd like."],
+  missedDay: ["Missed you a bit yesterday, glad you're back.","No worries about yesterday, today's a fresh start.","Happy to see you again today."],
+  evolutionUp: ["Something feels different... I think I'm growing!","Ta-da, new look!","I feel bigger and brighter already."],
+  unlockItem: ["Ooh, something new to wear!","Look what we unlocked together!","A little treasure, just for us."],
+  specialMoment: ["Did you see that?","Ooh, make a wish.","That was pretty.", "What a nice little moment."]
+};
+let lastPick = {};
+function pick(pool){
+  const arr = (FLAVOR[pool]||['...']).filter(Boolean);
+  if(!arr.length) return '';
+  let idx = Math.floor(Math.random()*arr.length);
+  if(arr.length>1 && idx===lastPick[pool]) idx = (idx+1)%arr.length;
+  lastPick[pool]=idx;
+  return arr[idx];
+}
+
+/* ---------- Utilities ---------- */
+function todayStr(d){ d=d||new Date(); const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,'0'), day=String(d.getDate()).padStart(2,'0'); return y+'-'+m+'-'+day; }
+function clamp(v,lo,hi){ return Math.max(lo, Math.min(hi, v)); }
+function isoWeekKey(d){
+  d = d || new Date();
+  const dt = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNum = (dt.getUTCDay() + 6) % 7;
+  dt.setUTCDate(dt.getUTCDate() - dayNum + 3);
+  const firstThursday = new Date(Date.UTC(dt.getUTCFullYear(),0,4));
+  const week = 1 + Math.round(((dt - firstThursday) / DAY - 3 + ((firstThursday.getUTCDay()+6)%7)) / 7);
+  return dt.getUTCFullYear()+'-W'+week;
+}
+function stageIndex(state){
+  if(currentProfile && isTestAccount(currentProfile) && state.testStageOverride!=null){
+    return clamp(state.testStageOverride, 0, STAGES.length-1);
+  }
+  const days = state.care.fullDaysTotal;
+  let idx = 0;
+  for(let i=0;i<STAGES.length;i++){ if(days>=STAGES[i].minDays) idx=i; }
+  return idx;
+}
+
+/* ---------- Default state ---------- */
+function freshModuleStat(){ return {streak:0, lastDate:null, totalCompletions:0, recentCount:0}; }
+function defaultState(){
+  return {
+    version:1,
+    currentDate: todayStr(),
+    pet:{ energy:70, mood:65, hydration:70, lastUpdate: Date.now(), proudUntil:0 },
+    care:{ fullDaysTotal:0, streakDays:0, maxStreak:0, totalPoints:0 },
+    testStageOverride: null,
+    dailyLog:{},
+    moduleStats:{ morning:freshModuleStat(), windDown:freshModuleStat(), tasks:freshModuleStat(), water:freshModuleStat(), focus:freshModuleStat(), mood:freshModuleStat() },
+    morning:{ checked:{}, selectedItems: MORNING_ITEM_POOL.slice(0,6) },
+    windDown:{ checked:{} },
+    tasks:{ items:[] },
+    water:{ todayCount:0 },
+    focus:{ sessionActive:false, duration:25, remaining:0, endAt:0 },
+    mood:{ history:[] },
+    collectibles:{ unlocked:[], equipped:{head:null, neck:null, chest:null, back:null} },
+    checkins:{ todayTimes:[], fired:[] },
+    recap:{ lastShownWeek:null },
+    pendingMissedDayMsg:false,
+    settings:{ theme:'mint', darkMode:false, reduceMotion:false, checkinsEnabled:true, checkinsPerDay:3, specialMomentsEnabled:true,
+      moduleOrder:['module-morning','module-windDown','module-tasks','module-water','module-focus','module-mood'] },
+    creature:{ speciesId: SPECIES[Math.floor(Math.random()*SPECIES.length)].id, hatchedAt: Date.now() },
+    collection:{ discovered:{} }
+  };
+}
+
+let state = null;
+function load(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return defaultState();
+    const parsed = JSON.parse(raw);
+    const fresh = defaultState();
+    return Object.assign(fresh, parsed, {
+      pet: Object.assign(fresh.pet, parsed.pet),
+      care: Object.assign(fresh.care, parsed.care),
+      moduleStats: Object.assign(fresh.moduleStats, parsed.moduleStats),
+      morning: Object.assign(fresh.morning, parsed.morning),
+      windDown: Object.assign(fresh.windDown, parsed.windDown),
+      tasks: Object.assign(fresh.tasks, parsed.tasks),
+      water: Object.assign(fresh.water, parsed.water),
+      focus: Object.assign(fresh.focus, parsed.focus),
+      mood: Object.assign(fresh.mood, parsed.mood),
+      collectibles: Object.assign(fresh.collectibles, parsed.collectibles),
+      checkins: Object.assign(fresh.checkins, parsed.checkins),
+      recap: Object.assign(fresh.recap, parsed.recap),
+      settings: Object.assign(fresh.settings, parsed.settings),
+      creature: Object.assign(fresh.creature, parsed.creature),
+      collection: Object.assign(fresh.collection, parsed.collection, {
+        discovered: Object.assign(fresh.collection.discovered, parsed.collection && parsed.collection.discovered)
+      })
+    });
+  }catch(e){ return defaultState(); }
+}
+function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+/* ---------- Profiles / auth ---------- */
+function getProfiles(){
+  try{ return JSON.parse(localStorage.getItem(PROFILES_KEY)) || []; }
+  catch(e){ return []; }
+}
+function saveProfiles(list){ localStorage.setItem(PROFILES_KEY, JSON.stringify(list)); }
+function sanitizeProfileId(name){
+  return name.trim().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'') || 'buddy';
+}
+function randomSalt(){
+  if(window.crypto && window.crypto.getRandomValues){
+    const arr = new Uint32Array(4);
+    crypto.getRandomValues(arr);
+    return Array.from(arr).map(x=>x.toString(16)).join('');
+  }
+  return Math.random().toString(36).slice(2)+Date.now().toString(36);
+}
+function simpleHash(str){
+  let h1=1779033703,h2=3144134277,h3=1013904242,h4=2773480762;
+  for(let i=0;i<str.length;i++){
+    const k=str.charCodeAt(i);
+    h1=Math.imul(h1^k,597399067); h2=Math.imul(h2^k,2869860233);
+    h3=Math.imul(h3^k,951274213); h4=Math.imul(h4^k,2716044179);
+  }
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);
+  h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h3^(h3>>>13),3266489909);
+  h3=Math.imul(h3^(h3>>>16),2246822507)^Math.imul(h4^(h4>>>13),3266489909);
+  h4=Math.imul(h4^(h4>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return [h1,h2,h3,h4].map(x=>(x>>>0).toString(16).padStart(8,'0')).join('');
+}
+async function hashPassword(password, salt){
+  const payload = salt+':'+password;
+  if(window.isSecureContext && window.crypto && window.crypto.subtle){
+    try{
+      const enc = new TextEncoder().encode(payload);
+      const buf = await crypto.subtle.digest('SHA-256', enc);
+      return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+    }catch(e){ /* fall through to non-crypto hash */ }
+  }
+  return simpleHash(payload);
+}
+function createProfile(name, salt, hash){
+  const profiles = getProfiles();
+  let id = sanitizeProfileId(name);
+  let n = 2;
+  while(profiles.some(p=>p.id===id)){ id = sanitizeProfileId(name)+'_'+n; n++; }
+  const profile = {id, name: name.trim(), salt, hash};
+  profiles.push(profile);
+  saveProfiles(profiles);
+  return profile;
+}
+function isTestAccount(profile){
+  return !!profile.name && profile.name.trim().toLowerCase() === 'test';
+}
+function streakLabel(n){
+  if(currentProfile && isTestAccount(currentProfile)) return '∞ day streak';
+  return n+' day streak';
+}
+function unlockEverythingForTestAccount(){
+  state.care.fullDaysTotal = Math.max(state.care.fullDaysTotal, 100);
+  state.care.streakDays = Math.max(state.care.streakDays, 30);
+  state.care.maxStreak = Math.max(state.care.maxStreak, 100);
+  state.care.totalPoints = Math.max(state.care.totalPoints, 5000);
+  state.pet.energy = 100; state.pet.mood = 100; state.pet.hydration = 100;
+  Object.keys(state.moduleStats).forEach(k=>{
+    state.moduleStats[k].totalCompletions = Math.max(state.moduleStats[k].totalCompletions, 100);
+    state.moduleStats[k].streak = Math.max(state.moduleStats[k].streak, 30);
+  });
+  state.collectibles.unlocked = COLLECTIBLES.map(c=>c.id);
+  SPECIES.forEach(s=>{ state.collection.discovered[s.id] = 3; });
+  save();
+}
+function startApp(profile){
+  STORAGE_KEY = 'daybuddy_v1_'+profile.id;
+  currentProfile = profile;
+  state = load();
+  if(isTestAccount(profile)) unlockEverythingForTestAccount();
+  localStorage.setItem(CURRENT_PROFILE_KEY, profile.id);
+  document.getElementById('login-screen').setAttribute('hidden','');
+  document.getElementById('app').removeAttribute('hidden');
+  document.getElementById('current-profile-name').textContent = profile.name;
+  applySettings();
+  init();
+}
+let currentProfile = null;
+function showAuthTab(tab){
+  const isLogin = tab==='login';
+  document.getElementById('tab-login').classList.toggle('active', isLogin);
+  document.getElementById('tab-signup').classList.toggle('active', !isLogin);
+  document.getElementById('login-panel').toggleAttribute('hidden', !isLogin);
+  document.getElementById('signup-panel').toggleAttribute('hidden', isLogin);
+  document.getElementById('login-error').textContent = '';
+}
+async function attemptLogin(){
+  const errorEl = document.getElementById('login-error');
+  const username = document.getElementById('login-username').value.trim();
+  const password = document.getElementById('login-password').value;
+  if(!username || !password){ errorEl.textContent = 'Enter your username and password.'; return; }
+  const profile = getProfiles().find(p=>p.name.toLowerCase()===username.toLowerCase());
+  if(!profile){ errorEl.textContent = 'No account found with that username.'; return; }
+  const hash = await hashPassword(password, profile.salt);
+  if(hash === profile.hash){
+    errorEl.textContent = '';
+    startApp(profile);
+  } else {
+    errorEl.textContent = "That password doesn't match. Try again.";
+    document.getElementById('login-password').value = '';
+    document.getElementById('login-password').focus();
+  }
+}
+async function attemptSignup(){
+  const nameInput = document.getElementById('new-profile-input');
+  const pwInput = document.getElementById('new-profile-password');
+  const pw2Input = document.getElementById('new-profile-password2');
+  const errorEl = document.getElementById('login-error');
+  const name = nameInput.value.trim();
+  if(!name){ errorEl.textContent = 'Please enter a username.'; return; }
+  if(getProfiles().some(p=>p.name.toLowerCase()===name.toLowerCase())){ errorEl.textContent = 'That username is taken, try another.'; return; }
+  if(!pwInput.value || pwInput.value.length<4){ errorEl.textContent = 'Password should be at least 4 characters.'; return; }
+  if(pwInput.value !== pw2Input.value){ errorEl.textContent = "Passwords don't match."; return; }
+  errorEl.textContent = '';
+  const salt = randomSalt();
+  const hash = await hashPassword(pwInput.value, salt);
+  const profile = createProfile(name, salt, hash);
+  nameInput.value=''; pwInput.value=''; pw2Input.value='';
+  startApp(profile);
+}
+function showLoginScreen(){
+  document.getElementById('login-screen').removeAttribute('hidden');
+  showAuthTab('login');
+  document.getElementById('tab-login').addEventListener('click', ()=>showAuthTab('login'));
+  document.getElementById('tab-signup').addEventListener('click', ()=>showAuthTab('signup'));
+  document.getElementById('login-submit-btn').addEventListener('click', attemptLogin);
+  document.getElementById('new-profile-btn').addEventListener('click', attemptSignup);
+  ['login-username','login-password'].forEach(id=>{
+    document.getElementById(id).addEventListener('keydown', e=>{ if(e.key==='Enter') attemptLogin(); });
+  });
+  ['new-profile-input','new-profile-password','new-profile-password2'].forEach(id=>{
+    document.getElementById(id).addEventListener('keydown', e=>{ if(e.key==='Enter') attemptSignup(); });
+  });
+}
+
+/* ---------- Pet state engine ---------- */
+function applyDelta(delta){
+  if(delta.energy) state.pet.energy = clamp(state.pet.energy + delta.energy, 0, 100);
+  if(delta.mood) state.pet.mood = clamp(state.pet.mood + delta.mood, 0, 100);
+  if(delta.hydration) state.pet.hydration = clamp(state.pet.hydration + delta.hydration, 0, 100);
+}
+function applyTimeDecay(){
+  const now = Date.now();
+  const hours = (now - state.pet.lastUpdate)/HOUR;
+  if(hours < 0.01) return;
+  const energyFloor = 30, hydrationFloor = 15, moodBaseline = 55;
+  state.pet.energy = Math.max(energyFloor, state.pet.energy - hours*1.5);
+  state.pet.hydration = Math.max(hydrationFloor, state.pet.hydration - hours*3);
+  const moodDrift = Math.min(hours*0.5, Math.abs(state.pet.mood-moodBaseline));
+  state.pet.mood += state.pet.mood > moodBaseline ? -moodDrift : moodDrift;
+  state.pet.mood = clamp(state.pet.mood, 0, 100);
+  state.pet.lastUpdate = now;
+}
+
+/* ---------- Care meter / engagement ---------- */
+function recordEngagement(moduleName, weight){
+  weight = weight || 1;
+  const today = state.currentDate;
+  if(!state.dailyLog[today]) state.dailyLog[today] = {modules:[]};
+  if(state.dailyLog[today].modules.indexOf(moduleName) === -1){
+    state.dailyLog[today].modules.push(moduleName);
+  }
+  const ms = state.moduleStats[moduleName];
+  ms.totalCompletions += 1;
+  ms.recentCount += weight;
+  checkUnlocks();
+}
+function markModuleStreak(moduleName){
+  const ms = state.moduleStats[moduleName];
+  const today = state.currentDate;
+  if(ms.lastDate === today) return;
+  const yesterday = todayStr(new Date(Date.now()-DAY));
+  ms.streak = (ms.lastDate === yesterday) ? ms.streak+1 : 1;
+  ms.lastDate = today;
+}
+
+function rolloverDayIfNeeded(){
+  const today = todayStr();
+  if(state.currentDate === today) return;
+  const prevDate = state.currentDate;
+  const prevLog = state.dailyLog[prevDate];
+  const modulesTouched = prevLog ? prevLog.modules.length : 0;
+  const wasFull = modulesTouched >= 3;
+  if(wasFull){
+    state.care.fullDaysTotal += 1;
+    state.care.streakDays += 1;
+    state.care.totalPoints += 10;
+  } else {
+    state.care.streakDays = 0;
+    state.care.totalPoints += (modulesTouched>0 ? 2 : 0);
+  }
+  state.care.maxStreak = Math.max(state.care.maxStreak, state.care.streakDays);
+  if(modulesTouched === 0){
+    state.pendingMissedDayMsg = true;
+  }
+  Object.keys(state.moduleStats).forEach(k=>{ state.moduleStats[k].recentCount *= 0.9; });
+  state.morning.checked = {};
+  state.windDown.checked = {};
+  state.water.todayCount = 0;
+  state.checkins.todayTimes = [];
+  state.checkins.fired = [];
+  state.currentDate = today;
+  checkUnlocks();
+  save();
+}
+
+/* ---------- Personality drift ---------- */
+function dominantTrait(){
+  const stats = state.moduleStats;
+  const keys = Object.keys(stats);
+  let best=null, bestVal=0, second=0;
+  keys.forEach(k=>{
+    const v = stats[k].recentCount;
+    if(v>bestVal){ second=bestVal; best=k; bestVal=v; }
+    else if(v>second){ second=v; }
+  });
+  if(best && bestVal>=5 && bestVal >= second*1.5) return best;
+  return null;
+}
+const TRAIT_IDLE_POOL = { morning:'idleMorning', windDown:'idleWindDown', tasks:'idleTasks', water:'idleWater', focus:'idleFocus', mood:'idleJournal' };
+const TRAIT_ICON = { morning:'☀️', windDown:'🌙', tasks:'✅', water:'💧', focus:'🎯', mood:'📖' };
+
+/* ---------- Collectibles ---------- */
+function checkUnlocks(){
+  let newUnlock=null;
+  COLLECTIBLES.forEach(c=>{
+    if(state.collectibles.unlocked.indexOf(c.id)===-1 && c.unlocked(state)){
+      state.collectibles.unlocked.push(c.id);
+      newUnlock = c;
+    }
+  });
+  if(newUnlock){
+    save();
+    speak(pick('unlockItem') + ' ' + newUnlock.glyph + ' ' + newUnlock.name);
+  }
+}
+function toggleEquip(id){
+  const def = COLLECTIBLES.find(c=>c.id===id);
+  if(!def || state.collectibles.unlocked.indexOf(id)===-1) return;
+  const slot = def.slot;
+  state.collectibles.equipped[slot] = (state.collectibles.equipped[slot]===id) ? null : id;
+  save();
+  renderCollectibles();
+  renderPet();
+}
+function renderCollectibles(){
+  const wrap = document.getElementById('collectibles-items');
+  wrap.innerHTML = '';
+  COLLECTIBLES.forEach(c=>{
+    const unlocked = state.collectibles.unlocked.indexOf(c.id)!==-1;
+    const equipped = state.collectibles.equipped[c.slot]===c.id;
+    const div = document.createElement('div');
+    div.className = 'collectible' + (unlocked?'':' locked') + (equipped?' equipped':'');
+    div.title = unlocked ? c.desc : ('Locked - ' + c.desc);
+    div.innerHTML = '<span class="glyph">'+(unlocked?c.glyph:'🔒')+'</span>'+c.name;
+    if(unlocked) div.addEventListener('click', ()=>toggleEquip(c.id));
+    wrap.appendChild(div);
+  });
+}
+
+/* ---------- Pet visual state ---------- */
+function getVisualState(){
+  const p = state.pet;
+  const hour = new Date().getHours();
+  const windDownDone = WINDDOWN_ITEMS.every((_,i)=>state.windDown.checked[i]);
+  if(Date.now() < p.proudUntil) return 'proud';
+  if(state.focus.sessionActive) return 'focusing';
+  if(windDownDone && (hour>=21 || hour<5)) return 'asleep';
+  if(p.energy < 35) return 'sleepy';
+  if(p.hydration < 30) return 'thirsty';
+  if(p.mood > 75) return 'happy';
+  return 'awake';
+}
+
+function speak(text){
+  const bubble = document.getElementById('speech-bubble');
+  bubble.classList.add('hidden-bubble');
+  setTimeout(()=>{
+    bubble.textContent = text;
+    bubble.classList.remove('hidden-bubble');
+  }, 180);
+}
+
+/* ---------- Pet SVG rendering ---------- */
+/* ---------- Species shape/body construction (single-path silhouettes, no glued-on seams) ---------- */
+function speciesOf(id){ return SPECIES.find(s=>s.id===id) || SPECIES[0]; }
+function bodyPath(shape, cx, cy, rx, ry){
+  if(shape==='blob'){
+    return '<path d="M'+cx+','+(cy-ry)+' C'+(cx+rx*1.05)+','+(cy-ry*0.35)+' '+(cx+rx)+','+(cy+ry*0.55)+' '+cx+','+(cy+ry)+
+      ' C'+(cx-rx)+','+(cy+ry*0.55)+' '+(cx-rx*1.05)+','+(cy-ry*0.35)+' '+cx+','+(cy-ry)+' Z"';
+  }
+  if(shape==='balloon'){
+    return '<path d="M'+cx+','+(cy+ry)+' C'+(cx-rx*1.05)+','+(cy+ry*0.35)+' '+(cx-rx)+','+(cy-ry*0.55)+' '+cx+','+(cy-ry)+
+      ' C'+(cx+rx)+','+(cy-ry*0.55)+' '+(cx+rx*1.05)+','+(cy+ry*0.35)+' '+cx+','+(cy+ry)+' Z"';
+  }
+  if(shape==='square'){
+    const r = rx*0.42;
+    return '<rect x="'+(cx-rx)+'" y="'+(cy-ry)+'" width="'+(rx*2)+'" height="'+(ry*2)+'" rx="'+r+'" ry="'+r+'"';
+  }
+  return '<ellipse cx="'+cx+'" cy="'+cy+'" rx="'+rx+'" ry="'+ry+'"';
+}
+function closeBody(shape, cx, cy, rx, ry, fillRef, accent){
+  const tag = bodyPath(shape, cx, cy, rx, ry);
+  return tag+' fill="'+fillRef+'" stroke="'+accent+'" stroke-width="2.5"/>';
+}
+let __svgIdSeq = 0;
+function bodyGradient(fill, accent){
+  const id = 'bg'+(__svgIdSeq++);
+  return {
+    id: id,
+    defs: '<radialGradient id="'+id+'" cx="35%" cy="28%" r="78%">'+
+      '<stop offset="0%" stop-color="'+fill+'"/>'+
+      '<stop offset="68%" stop-color="'+fill+'"/>'+
+      '<stop offset="100%" stop-color="'+accent+'"/>'+
+      '</radialGradient>'
+  };
+}
+function shineMarkup(cx, cy, rx, ry){
+  return '<ellipse cx="'+(cx-rx*0.35)+'" cy="'+(cy-ry*0.45)+'" rx="'+(rx*0.3)+'" ry="'+(ry*0.16)+'" fill="#fff" opacity="0.28" transform="rotate(-25 '+(cx-rx*0.35)+' '+(cy-ry*0.45)+')"/>';
+}
+function groundShadow(cx, cy, rx, ry, scale){
+  return '<ellipse cx="'+cx+'" cy="'+(cy+ry+7*(scale||1))+'" rx="'+(rx*0.8)+'" ry="'+(7*(scale||1))+'" fill="#1a1410" opacity="0.14"/>';
+}
+function accessoryMarkup(type, cx, cy, rx, ry, fill, accent){
+  const topY = cy - ry;
+  if(type==='ears'){
+    return '<circle cx="'+(cx-rx*0.55)+'" cy="'+(topY+rx*0.35)+'" r="'+(rx*0.3)+'" fill="'+fill+'" stroke="'+accent+'" stroke-width="2"/>'+
+           '<circle cx="'+(cx+rx*0.55)+'" cy="'+(topY+rx*0.35)+'" r="'+(rx*0.3)+'" fill="'+fill+'" stroke="'+accent+'" stroke-width="2"/>';
+  }
+  if(type==='bigears'){
+    return '<path d="M'+(cx-rx*0.6)+','+(topY+rx*0.5)+' L'+(cx-rx*1.05)+','+(topY-rx*0.55)+' L'+(cx-rx*0.1)+','+(topY+rx*0.15)+' Z" fill="'+fill+'" stroke="'+accent+'" stroke-width="2" stroke-linejoin="round"/>'+
+           '<path d="M'+(cx+rx*0.6)+','+(topY+rx*0.5)+' L'+(cx+rx*1.05)+','+(topY-rx*0.55)+' L'+(cx+rx*0.1)+','+(topY+rx*0.15)+' Z" fill="'+fill+'" stroke="'+accent+'" stroke-width="2" stroke-linejoin="round"/>';
+  }
+  if(type==='horns'){
+    return '<path d="M'+(cx-rx*0.4)+','+(topY+rx*0.45)+' L'+(cx-rx*0.55)+','+(topY-rx*0.25)+' L'+(cx-rx*0.12)+','+(topY+rx*0.25)+' Z" fill="'+accent+'"/>'+
+           '<path d="M'+(cx+rx*0.4)+','+(topY+rx*0.45)+' L'+(cx+rx*0.55)+','+(topY-rx*0.25)+' L'+(cx+rx*0.12)+','+(topY+rx*0.25)+' Z" fill="'+accent+'"/>';
+  }
+  if(type==='spikes'){
+    let s='';
+    [-0.5,-0.17,0.17,0.5].forEach(f=>{
+      s += '<path d="M'+(cx+rx*f-8)+','+(topY+rx*0.4)+' L'+(cx+rx*f)+','+(topY-rx*0.35)+' L'+(cx+rx*f+8)+','+(topY+rx*0.4)+' Z" fill="'+fill+'" stroke="'+accent+'" stroke-width="1.5" stroke-linejoin="round"/>';
+    });
+    return s;
+  }
+  if(type==='antenna'){
+    return '<line x1="'+cx+'" y1="'+(topY+rx*0.3)+'" x2="'+cx+'" y2="'+(topY-rx*0.55)+'" stroke="'+accent+'" stroke-width="2.5" stroke-linecap="round"/>'+
+           '<circle cx="'+cx+'" cy="'+(topY-rx*0.6)+'" r="'+(rx*0.13)+'" fill="'+accent+'"/>';
+  }
+  if(type==='leaf'){
+    return '<line x1="'+cx+'" y1="'+(topY+rx*0.3)+'" x2="'+cx+'" y2="'+(topY-rx*0.4)+'" stroke="'+accent+'" stroke-width="2.5" stroke-linecap="round"/>'+
+           '<ellipse cx="'+(cx+rx*0.2)+'" cy="'+(topY-rx*0.55)+'" rx="'+(rx*0.28)+'" ry="'+(rx*0.15)+'" fill="'+accent+'" transform="rotate(-25 '+(cx+rx*0.2)+' '+(topY-rx*0.55)+')"/>';
+  }
+  return '';
+}
+function oneEye(x, y, r, mode, cls){
+  if(mode==='sleepy'){
+    return '<path d="M'+(x-r)+','+y+' q'+r+','+(r*0.85)+' '+(r*2)+',0" stroke="#4a4036" stroke-width="'+(r*0.3)+'" fill="none" stroke-linecap="round"/>';
+  }
+  if(mode==='closed'){
+    return '<path d="M'+(x-r*0.9)+','+y+' q'+(r*0.9)+','+(r*0.65)+' '+(r*1.8)+',0" stroke="#4a4036" stroke-width="'+(r*0.26)+'" fill="none" stroke-linecap="round"/>';
+  }
+  if(mode==='star'){
+    return '<text x="'+(x-r*0.9)+'" y="'+(y+r*0.35)+'" font-size="'+(r*1.9)+'" fill="#e0a92e">✦</text>';
+  }
+  if(mode==='heart'){
+    return '<text class="heart-pop" x="'+(x-r)+'" y="'+(y+r*0.4)+'" font-size="'+(r*2.2)+'" fill="#e0607e">💗</text>';
+  }
+  return '<g class="'+(cls||'blink')+'">'+
+    '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#fff"/>'+
+    '<circle cx="'+x+'" cy="'+y+'" r="'+(r*0.82)+'" fill="#241a14"/>'+
+    '<circle cx="'+(x-r*0.28)+'" cy="'+(y-r*0.32)+'" r="'+(r*0.22)+'" fill="#fff"/>'+
+    '<circle cx="'+(x+r*0.22)+'" cy="'+(y+r*0.28)+'" r="'+(r*0.09)+'" fill="#fff" opacity="0.8"/>'+
+    '</g>';
+}
+function mouthPath(type, cx, cy, w){
+  if(type==='o') return '<ellipse cx="'+cx+'" cy="'+cy+'" rx="'+(w*0.16)+'" ry="'+(w*0.2)+'" fill="#3a2a20"/>';
+  if(type==='tiny') return '<path d="M'+(cx-w*0.14)+','+cy+' q'+(w*0.14)+','+(w*0.1)+' '+(w*0.28)+',0" stroke="#4a4036" stroke-width="2" fill="none" stroke-linecap="round"/>';
+  return '<path d="M'+(cx-w*0.32)+','+cy+' q'+(w*0.32)+','+(w*0.26)+' '+(w*0.64)+',0" stroke="#4a4036" stroke-width="2.3" fill="none" stroke-linecap="round"/>';
+}
+function fangsMarkup(cx, cy, w){
+  return '<path d="M'+(cx-w*0.3)+','+(cy+1)+' l-3,7 l6,-2 Z" fill="#fff" stroke="#d8cdbd" stroke-width="0.5"/>'+
+         '<path d="M'+(cx+w*0.3)+','+(cy+1)+' l3,7 l-6,-2 Z" fill="#fff" stroke="#d8cdbd" stroke-width="0.5"/>';
+}
+function eggSVG(species, scale){
+  scale = scale||1;
+  const cx=120, cy=140, rx=42*scale, ry=54*scale;
+  const grad = bodyGradient(species.egg, species.eggSpeckle);
+  return '<svg viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">'+
+    '<defs>'+grad.defs+'</defs>'+
+    groundShadow(cx, cy, rx, ry, scale)+
+    '<g class="pet-sway">'+
+    '<path d="M'+cx+','+(cy-ry)+' C'+(cx+rx*1.15)+','+(cy-ry*0.5)+' '+(cx+rx)+','+(cy+ry*0.7)+' '+cx+','+(cy+ry)+
+      ' C'+(cx-rx)+','+(cy+ry*0.7)+' '+(cx-rx*1.15)+','+(cy-ry*0.5)+' '+cx+','+(cy-ry)+' Z" fill="url(#'+grad.id+')" stroke="'+species.eggSpeckle+'" stroke-width="2.5"/>'+
+    shineMarkup(cx, cy, rx, ry)+
+    '<ellipse cx="'+(cx-rx*0.25)+'" cy="'+(cy-ry*0.35)+'" rx="'+(rx*0.14)+'" ry="'+(ry*0.1)+'" fill="'+species.eggSpeckle+'" opacity="0.55"/>'+
+    '<ellipse cx="'+(cx+rx*0.3)+'" cy="'+(cy+ry*0.05)+'" rx="'+(rx*0.1)+'" ry="'+(ry*0.08)+'" fill="'+species.eggSpeckle+'" opacity="0.5"/>'+
+    '<ellipse cx="'+(cx-rx*0.1)+'" cy="'+(cy+ry*0.45)+'" rx="'+(rx*0.12)+'" ry="'+(ry*0.08)+'" fill="'+species.eggSpeckle+'" opacity="0.45"/>'+
+    '</g></svg>';
+}
+/* Renders one creature (used both for the big display and small gallery thumbnails). */
+function creatureSVG(species, stagePaletteIdx, opts){
+  opts = opts || {};
+  const silhouette = !!opts.silhouette;
+  const vis = opts.vis || 'awake';
+  const scale = opts.scale || 1;
+  const pal = species.stages[stagePaletteIdx];
+  const fill = silhouette ? '#2a2620' : pal.fill;
+  const accent = silhouette ? '#2a2620' : pal.accent;
+  const rx = (40 + stagePaletteIdx*7) * scale, ry = (52 + stagePaletteIdx*8) * scale;
+  const cx=120, cy=136;
+  const faceY = cy - ry*0.1;
+  const eyeCount = species.eyeCount;
+  const eyeR = eyeCount===1 ? rx*0.34 : rx*0.24;
+  const eyeGap = eyeCount===1 ? 0 : rx*0.4;
+  const eyeCenters = eyeCount===1 ? [cx] : [cx-eyeGap, cx+eyeGap];
+  const mouthW = rx*1.1;
+
+  if(silhouette){
+    return '<svg viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">'+
+      accessoryMarkup(species.accessory, cx, cy, rx, ry, fill, accent)+
+      '<ellipse cx="'+(cx-rx*0.5)+'" cy="'+(cy+ry)+'" rx="'+(11*scale)+'" ry="'+(8*scale)+'" fill="'+fill+'"/>'+
+      '<ellipse cx="'+(cx+rx*0.5)+'" cy="'+(cy+ry)+'" rx="'+(11*scale)+'" ry="'+(8*scale)+'" fill="'+fill+'"/>'+
+      closeBody(species.shape, cx, cy, rx, ry, fill, accent)+
+      '<text x="'+(cx-9)+'" y="'+(cy+8)+'" font-size="20" fill="#6b6255">?</text>'+
+      '</svg>';
+  }
+  const grad = bodyGradient(pal.fill, pal.accent);
+
+  let eyes='', mouth='', extras='';
+  const veryHappy = vis==='happy' && state.pet.mood>=90;
+  const wink = eyeCount===2 && (vis==='happy'||vis==='awake') && !veryHappy && Math.random()<0.12 ? Math.floor(Math.random()*2) : -1;
+
+  if(vis==='asleep' || vis==='focusing'){
+    eyes = eyeCenters.map(x=>oneEye(x, faceY, eyeR, 'closed')).join('');
+    mouth = mouthPath('tiny', cx, faceY+ry*0.32, mouthW);
+    if(vis==='asleep'){
+      extras += '<text class="zzz" x="'+(cx+rx+8)+'" y="'+(cy-ry-4)+'" font-size="16" fill="#9a8cd0">Z</text>';
+      extras += '<text class="zzz" x="'+(cx+rx+20)+'" y="'+(cy-ry-16)+'" font-size="20" fill="#9a8cd0" style="animation-delay:0.6s">z</text>';
+    } else {
+      extras += '<circle class="focus-ring" cx="'+cx+'" cy="'+cy+'" r="'+(rx+30)+'" fill="none" stroke="'+accent+'" stroke-width="2" stroke-dasharray="6 10" opacity="0.6"/>';
+    }
+  } else if(vis==='sleepy'){
+    eyes = eyeCenters.map(x=>oneEye(x, faceY, eyeR, 'sleepy')).join('');
+    mouth = '<ellipse cx="'+cx+'" cy="'+(faceY+ry*0.34)+'" rx="4" ry="3" fill="#4a4036"/>';
+  } else if(vis==='thirsty'){
+    eyes = eyeCenters.map(x=>oneEye(x, faceY, eyeR, 'open')).join('');
+    mouth = mouthPath('o', cx, faceY+ry*0.34, mouthW);
+    extras += '<text x="'+(cx+rx+6)+'" y="'+(cy-ry+10)+'" font-size="16">💧</text>';
+  } else if(vis==='proud'){
+    eyes = eyeCenters.map(x=>oneEye(x, faceY, eyeR, 'star')).join('');
+    mouth = mouthPath('smile', cx, faceY+ry*0.24, mouthW*1.3);
+    extras += '<g class="sparkle"><text x="'+(cx-rx-18)+'" y="'+(cy-ry+6)+'" font-size="14">✨</text></g>'+
+              '<g class="sparkle" style="animation-delay:0.6s"><text x="'+(cx+rx+6)+'" y="'+(cy-ry+22)+'" font-size="14">✨</text></g>';
+  } else if(vis==='happy'){
+    eyes = veryHappy ? eyeCenters.map(x=>oneEye(x, faceY, eyeR, 'heart')).join('') : eyeCenters.map((x,i)=>oneEye(x, faceY, eyeR, 'open', i===wink?'wink-eye':'blink')).join('');
+    mouth = mouthPath('smile', cx, faceY+ry*0.22, mouthW*1.2);
+  } else {
+    eyes = eyeCenters.map((x,i)=>oneEye(x, faceY, eyeR, 'open', i===wink?'wink-eye':'blink')).join('');
+    mouth = mouthPath(species.mouth, cx, faceY+ry*0.3, mouthW);
+  }
+  if(species.mouth==='fang' && (vis==='awake'||vis==='happy'||vis==='sleepy')){
+    extras += fangsMarkup(cx, faceY+ry*0.3, mouthW);
+  }
+
+  const trait = dominantTrait();
+  const idleIcon = (!opts.small && trait) ? '<text x="'+(cx+rx*0.55)+'" y="'+(cy+ry+4)+'" font-size="14" opacity="0.85">'+TRAIT_ICON[trait]+'</text>' : '';
+
+  let accessories='';
+  if(!opts.small){
+    const eq = state.collectibles.equipped;
+    function glyphOf(id){ const d=COLLECTIBLES.find(c=>c.id===id); return d?d.glyph:''; }
+    if(eq.head) accessories += '<text x="'+(cx-11)+'" y="'+(cy-ry+2)+'" font-size="22">'+glyphOf(eq.head)+'</text>';
+    if(eq.neck) accessories += '<text x="'+(cx-13)+'" y="'+(faceY+rx*0.9)+'" font-size="20">'+glyphOf(eq.neck)+'</text>';
+    if(eq.chest) accessories += '<text x="'+(cx-11)+'" y="'+(cy+ry*0.3)+'" font-size="18">'+glyphOf(eq.chest)+'</text>';
+    if(eq.back) accessories += '<text x="'+(cx+rx+6)+'" y="'+(cy)+'" font-size="18">'+glyphOf(eq.back)+'</text>';
+  }
+
+  const belly = '<ellipse cx="'+cx+'" cy="'+(cy+ry*0.42)+'" rx="'+(rx*0.5)+'" ry="'+(ry*0.32)+'" fill="#fff" opacity="0.18"/>';
+  const feet = '<ellipse cx="'+(cx-rx*0.5)+'" cy="'+(cy+ry)+'" rx="'+(11*scale)+'" ry="'+(8*scale)+'" fill="'+fill+'" stroke="'+accent+'" stroke-width="2"/>'+
+               '<ellipse cx="'+(cx+rx*0.5)+'" cy="'+(cy+ry)+'" rx="'+(11*scale)+'" ry="'+(8*scale)+'" fill="'+fill+'" stroke="'+accent+'" stroke-width="2"/>';
+  const tail = (stagePaletteIdx>=1) ? '<ellipse class="tail-wag" cx="'+(cx+rx*0.85)+'" cy="'+(cy+ry*0.5)+'" rx="'+(9*scale)+'" ry="'+(6*scale)+'" fill="'+fill+'" stroke="'+accent+'" stroke-width="2"/>' : '';
+
+  return '<svg viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">'+
+    '<defs>'+grad.defs+'</defs>'+
+    groundShadow(cx, cy, rx, ry, scale)+
+    '<g class="pet-sway"><g class="pet-body'+(!opts.small && Date.now()<state.pet.proudUntil?' proud-pop':'')+'">'+
+    accessoryMarkup(species.accessory, cx, cy, rx, ry, fill, accent)+tail+feet+
+    closeBody(species.shape, cx, cy, rx, ry, 'url(#'+grad.id+')', accent)+
+    shineMarkup(cx, cy, rx, ry)+
+    belly+eyes+mouth+accessories+idleIcon+
+    '</g></g>'+extras+
+    '</svg>';
+}
+function buildPetSVG(){
+  const idx = stageIndex(state);
+  const species = speciesOf(state.creature.speciesId);
+  if(idx===0) return eggSVG(species);
+  return creatureSVG(species, idx-1, {vis:getVisualState()});
+}
+function recordDiscovery(){
+  const idx = stageIndex(state);
+  if(idx===0) return;
+  const sid = state.creature.speciesId;
+  const prev = state.collection.discovered[sid] || 0;
+  if(idx > prev){ state.collection.discovered[sid] = idx; save(); }
+}
+
+function renderPet(){
+  document.getElementById('pet-svg-wrap').innerHTML = buildPetSVG();
+  document.getElementById('bar-energy').style.width = state.pet.energy+'%';
+  document.getElementById('bar-mood').style.width = state.pet.mood+'%';
+  document.getElementById('bar-hydration').style.width = state.pet.hydration+'%';
+  const idx = stageIndex(state);
+  const stage = STAGES[idx];
+  const species = speciesOf(state.creature.speciesId);
+  const pal = idx===0 ? {fill:species.egg, accent:species.eggSpeckle} : species.stages[idx-1];
+  const previewing = currentProfile && isTestAccount(currentProfile) && state.testStageOverride!=null;
+  document.getElementById('stage-icon').textContent = stage.icon;
+  document.getElementById('stage-name').textContent = stage.name+' · '+species.name+(previewing?' (preview)':'');
+  document.documentElement.style.setProperty('--stage-fill', pal.fill);
+  document.documentElement.style.setProperty('--stage-accent', pal.accent);
+  const nextStage = STAGES[idx+1];
+  let pct = 100;
+  if(nextStage && !previewing){
+    const prevMin = stage.minDays;
+    pct = clamp(((state.care.fullDaysTotal - prevMin) / (nextStage.minDays - prevMin)) * 100, 0, 100);
+  }
+  document.getElementById('stage-progress').style.width = pct+'%';
+  const streakEl = document.getElementById('stage-streak');
+  if(currentProfile && isTestAccount(currentProfile)){
+    streakEl.textContent = '🔥 ∞ day streak';
+  } else {
+    streakEl.textContent = '🔥 '+state.care.fullDaysTotal+' day'+(state.care.fullDaysTotal===1?'':'s')+' total · '+state.care.streakDays+' day streak';
+  }
+  recordDiscovery();
+}
+
+/* ---------- Morning module ---------- */
+function renderMorning(){
+  const ul = document.getElementById('morning-list');
+  ul.innerHTML='';
+  const items = state.morning.selectedItems || MORNING_ITEM_POOL.slice(0,6);
+  items.forEach((txt,i)=>{
+    const checked = !!state.morning.checked[txt];
+    const li = document.createElement('li');
+    if(checked) li.className='done';
+    li.innerHTML = '<input type="checkbox" id="morning-'+i+'" '+(checked?'checked':'')+'><label for="morning-'+i+'">'+escapeHtml(txt)+'</label>';
+    li.querySelector('input').addEventListener('change', e=>onMorningToggle(txt, e.target.checked));
+    ul.appendChild(li);
+  });
+  document.getElementById('morning-streak').textContent = streakLabel(state.moduleStats.morning.streak);
+}
+function onMorningToggle(itemText, checked){
+  state.morning.checked[itemText]=checked;
+  if(checked){
+    applyDelta({energy:6, mood:3});
+    recordEngagement('morning',1);
+    markModuleStreak('morning');
+    const items = state.morning.selectedItems || MORNING_ITEM_POOL.slice(0,6);
+    const allDone = items.every(t=>state.morning.checked[t]);
+    if(allDone){
+      applyDelta({energy:10, mood:8});
+      recordEngagement('morning',2);
+      speak(pick('morningComplete'));
+    } else {
+      speak(pick('morningStep'));
+    }
+  }
+  save(); renderAll();
+}
+
+/* ---------- Morning routine customization ---------- */
+function openMorningCustomize(){
+  const ul = document.getElementById('morning-pool-list');
+  ul.innerHTML='';
+  const current = state.morning.selectedItems || MORNING_ITEM_POOL.slice(0,6);
+  const draft = new Set(current);
+  MORNING_ITEM_POOL.forEach(txt=>{
+    const li = document.createElement('li');
+    const cbId = 'pool-'+sanitizeProfileId(txt);
+    li.innerHTML = '<input type="checkbox" id="'+cbId+'" '+(draft.has(txt)?'checked':'')+'><label for="'+cbId+'">'+escapeHtml(txt)+'</label>';
+    const input = li.querySelector('input');
+    input.addEventListener('change', ()=>{
+      if(input.checked) draft.add(txt); else draft.delete(txt);
+      updateMorningPoolUI(draft);
+    });
+    ul.appendChild(li);
+  });
+  updateMorningPoolUI(draft);
+  document.getElementById('morning-customize-modal').removeAttribute('hidden');
+  document.getElementById('morning-customize-modal').dataset.draft = '';
+  document.getElementById('morning-customize-modal')._draftSet = draft;
+}
+function updateMorningPoolUI(draft){
+  const modal = document.getElementById('morning-customize-modal');
+  const count = draft.size;
+  document.getElementById('morning-pool-count').textContent = count+' of 6 selected';
+  const boxes = modal.querySelectorAll('.pool-list input[type=checkbox]');
+  boxes.forEach(cb=>{
+    if(!cb.checked) cb.disabled = count>=6;
+  });
+  document.getElementById('morning-customize-save').disabled = count!==6;
+}
+function saveMorningCustomize(){
+  const draft = document.getElementById('morning-customize-modal')._draftSet;
+  if(!draft || draft.size!==6) return;
+  state.morning.selectedItems = MORNING_ITEM_POOL.filter(t=>draft.has(t));
+  state.morning.checked = {};
+  save();
+  document.getElementById('morning-customize-modal').setAttribute('hidden','');
+  renderMorning();
+}
+
+/* ---------- Wind-down module ---------- */
+function renderWindDown(){
+  const ul = document.getElementById('windDown-list');
+  ul.innerHTML='';
+  WINDDOWN_ITEMS.forEach((txt,i)=>{
+    const checked = !!state.windDown.checked[i];
+    const li = document.createElement('li');
+    if(checked) li.className='done';
+    li.innerHTML = '<input type="checkbox" id="wd-'+i+'" '+(checked?'checked':'')+'><label for="wd-'+i+'">'+txt+'</label>';
+    li.querySelector('input').addEventListener('change', e=>onWindDownToggle(i, e.target.checked));
+    ul.appendChild(li);
+  });
+  document.getElementById('windDown-streak').textContent = streakLabel(state.moduleStats.windDown.streak);
+}
+function onWindDownToggle(i, checked){
+  state.windDown.checked[i]=checked;
+  if(checked){
+    applyDelta({energy:-4, mood:2});
+    recordEngagement('windDown',1);
+    markModuleStreak('windDown');
+    const allDone = WINDDOWN_ITEMS.every((_,k)=>state.windDown.checked[k]);
+    if(allDone){
+      applyDelta({mood:5});
+      recordEngagement('windDown',2);
+      speak(pick('windDownComplete'));
+    } else {
+      speak(pick('windDownStep'));
+    }
+  }
+  save(); renderAll();
+}
+
+/* ---------- Tasks module ---------- */
+function renderTasks(){
+  const ul = document.getElementById('task-list');
+  ul.innerHTML='';
+  state.tasks.items.slice().reverse().forEach(t=>{
+    const li = document.createElement('li');
+    if(t.done) li.className='done';
+    li.innerHTML = '<input type="checkbox" '+(t.done?'checked':'')+'>'+
+      '<span class="txt">'+escapeHtml(t.text)+'</span>'+
+      '<span class="size-tag">'+t.size+'</span>'+
+      '<button class="del">✕</button>';
+    li.querySelector('input').addEventListener('change', e=>onTaskToggle(t.id, e.target.checked));
+    li.querySelector('.del').addEventListener('click', ()=>onTaskDelete(t.id));
+    ul.appendChild(li);
+  });
+  document.getElementById('tasks-streak').textContent = streakLabel(state.moduleStats.tasks.streak);
+}
+function escapeHtml(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+function onTaskAdd(){
+  const input = document.getElementById('task-input');
+  const size = document.getElementById('task-size').value;
+  const text = input.value.trim();
+  if(!text) return;
+  state.tasks.items.push({id:Date.now()+Math.random(), text, size, done:false});
+  input.value='';
+  save(); renderTasks();
+}
+function onTaskToggle(id, checked){
+  const t = state.tasks.items.find(t=>t.id===id);
+  if(!t) return;
+  t.done = checked;
+  if(checked){
+    const weights = {small:{energy:2,mood:3,w:1}, medium:{energy:4,mood:6,w:2}, large:{energy:6,mood:10,w:3}};
+    const w = weights[t.size]||weights.medium;
+    applyDelta({energy:w.energy, mood:w.mood});
+    recordEngagement('tasks', w.w);
+    markModuleStreak('tasks');
+    speak(pick('task'+t.size.charAt(0).toUpperCase()+t.size.slice(1)));
+  }
+  save(); renderAll();
+}
+function onTaskDelete(id){
+  state.tasks.items = state.tasks.items.filter(t=>t.id!==id);
+  save(); renderTasks();
+}
+
+/* ---------- Water module ---------- */
+function renderWater(){
+  document.getElementById('water-count').textContent = state.water.todayCount;
+  document.getElementById('water-streak').textContent = streakLabel(state.moduleStats.water.streak);
+}
+function onWaterLog(){
+  state.water.todayCount += 1;
+  applyDelta({hydration:20, mood:2});
+  recordEngagement('water',1);
+  markModuleStreak('water');
+  speak(pick('water'));
+  save(); renderAll();
+}
+
+/* ---------- Focus module ---------- */
+let focusTicker=null;
+function fmtTime(sec){
+  sec = Math.max(0, Math.round(sec));
+  const m = Math.floor(sec/60), s = sec%60;
+  return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+}
+function renderFocus(){
+  const dur = state.focus.duration;
+  document.getElementById('focus-duration').value = String(dur);
+  let remaining = state.focus.remaining;
+  if(state.focus.sessionActive){
+    remaining = Math.max(0, (state.focus.endAt - Date.now())/1000);
+  }
+  document.getElementById('focus-time').textContent = fmtTime(state.focus.sessionActive || state.focus.remaining ? remaining : dur*60);
+  document.getElementById('focus-streak').textContent = streakLabel(state.moduleStats.focus.streak);
+}
+function onFocusStart(){
+  if(state.focus.sessionActive) return;
+  const remaining = state.focus.remaining>0 ? state.focus.remaining : state.focus.duration*60;
+  state.focus.sessionActive = true;
+  state.focus.endAt = Date.now() + remaining*1000;
+  speak(pick('focusStart'));
+  save(); renderAll();
+  startFocusTicker();
+}
+function onFocusPause(){
+  if(!state.focus.sessionActive) return;
+  state.focus.remaining = Math.max(0, (state.focus.endAt - Date.now())/1000);
+  state.focus.sessionActive = false;
+  save(); renderAll();
+  stopFocusTicker();
+}
+function onFocusReset(){
+  state.focus.sessionActive = false;
+  state.focus.remaining = 0;
+  save(); stopFocusTicker(); renderAll();
+}
+function startFocusTicker(){
+  stopFocusTicker();
+  focusTicker = setInterval(()=>{
+    if(!state.focus.sessionActive) return;
+    const remaining = (state.focus.endAt - Date.now())/1000;
+    if(remaining <= 0){
+      state.focus.sessionActive = false;
+      state.focus.remaining = 0;
+      const minutes = state.focus.duration;
+      applyDelta({energy:8, mood:10});
+      recordEngagement('focus', Math.max(1, Math.round(minutes/25)));
+      markModuleStreak('focus');
+      state.pet.proudUntil = Date.now() + 90000;
+      speak(pick('focusEnd'));
+      save(); stopFocusTicker(); renderAll();
+    } else {
+      document.getElementById('focus-time').textContent = fmtTime(remaining);
+    }
+  }, 1000);
+}
+function stopFocusTicker(){ if(focusTicker){ clearInterval(focusTicker); focusTicker=null; } }
+
+/* ---------- Mood module ---------- */
+function renderMood(){
+  const row = document.getElementById('mood-row');
+  row.innerHTML='';
+  MOOD_OPTIONS.forEach(m=>{
+    const btn = document.createElement('button');
+    btn.className='mood-emoji';
+    btn.textContent = m.emoji;
+    btn.title = m.label;
+    btn.addEventListener('click', ()=>onMoodTap(m));
+    row.appendChild(btn);
+  });
+  const hist = state.mood.history;
+  const recentEl = document.getElementById('mood-recent');
+  if(hist.length){
+    const last = hist[hist.length-1];
+    recentEl.textContent = 'Last check-in: '+last.emoji+' ('+new Date(last.time).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+')';
+  } else {
+    recentEl.textContent = 'No check-ins yet today.';
+  }
+  document.getElementById('mood-streak').textContent = streakLabel(state.moduleStats.mood.streak);
+}
+function onMoodTap(m){
+  state.mood.history.push({time:Date.now(), value:m.value, emoji:m.emoji});
+  if(state.mood.history.length>500) state.mood.history.shift();
+  applyDelta({mood:m.value});
+  recordEngagement('mood',1);
+  markModuleStreak('mood');
+  let pool = 'moodOkay';
+  if(m.value>=6) pool='moodHappy';
+  else if(m.value>=0) pool='moodOkay';
+  else if(m.value>=-4) pool='moodMeh';
+  else pool='moodSad';
+  speak(pick(pool));
+  save(); renderAll();
+}
+
+/* ---------- Random check-ins ---------- */
+function scheduleCheckinsForToday(){
+  if(state.checkins.todayTimes.length) return;
+  if(!state.settings.checkinsEnabled) return;
+  const startHour=9, endHour=21;
+  const count = clamp(state.settings.checkinsPerDay||3, 1, 6);
+  const times=[];
+  for(let i=0;i<count;i++){
+    const hour = startHour + Math.random()*(endHour-startHour);
+    times.push(hour*60);
+  }
+  times.sort((a,b)=>a-b);
+  state.checkins.todayTimes = times;
+  save();
+}
+function checkCheckins(){
+  if(!state.settings.checkinsEnabled) return;
+  const now = new Date();
+  const minutesNow = now.getHours()*60 + now.getMinutes();
+  state.checkins.todayTimes.forEach((t,i)=>{
+    if(minutesNow>=t && state.checkins.fired.indexOf(i)===-1){
+      state.checkins.fired.push(i);
+      let pool='checkinGeneric';
+      if(state.pet.hydration < state.pet.energy && state.pet.hydration < state.pet.mood) pool='checkinWater';
+      else if(state.pet.energy <= state.pet.hydration && state.pet.energy <= state.pet.mood) pool='checkinStretch';
+      else pool = Math.random()<0.5 ? 'checkinBreath' : 'checkinGeneric';
+      speak(pick(pool));
+      save();
+    }
+  });
+}
+
+/* ---------- Special moments ---------- */
+function maybeSpecialMoment(){
+  if(!state.settings.specialMomentsEnabled) return;
+  if(Math.random() > 0.06) return;
+  const layer = document.getElementById('special-layer');
+  const useStars = Math.random()<0.5;
+  const el = document.createElement('div');
+  if(useStars){
+    el.className='shooting-star';
+    el.textContent='🌠';
+    el.style.top = (10+Math.random()*30)+'px';
+    el.style.right = '10px';
+  } else {
+    el.className='firefly';
+    el.textContent='✨';
+    el.style.bottom = (20+Math.random()*40)+'px';
+    el.style.left = (30+Math.random()*140)+'px';
+  }
+  layer.appendChild(el);
+  setTimeout(()=>el.remove(), 3300);
+  if(Math.random()<0.4) speak(pick('specialMoment'));
+}
+
+/* ---------- Weekly recap ---------- */
+function maybeShowRecap(){
+  const wk = isoWeekKey();
+  if(state.recap.lastShownWeek === wk) return;
+  const hasHistory = Object.keys(state.dailyLog).length > 0;
+  if(!hasHistory){ state.recap.lastShownWeek = wk; save(); return; }
+  const stats = state.moduleStats;
+  const names = {morning:'Morning routine', windDown:'Wind-down', tasks:'Tasks', water:'Hydration', focus:'Focus sessions', mood:'Mood check-ins'};
+  let most=null, least=null;
+  Object.keys(stats).forEach(k=>{
+    if(!most || stats[k].totalCompletions>stats[most].totalCompletions) most=k;
+    if(!least || stats[k].totalCompletions<stats[least].totalCompletions) least=k;
+  });
+  const daysWithActivity = Object.keys(state.dailyLog).filter(d=>state.dailyLog[d].modules.length>0).length;
+  document.getElementById('recap-stats').innerHTML =
+    '<div>Days you showed up: <b>'+daysWithActivity+'</b></div>'+
+    '<div>Current streak: <b>'+state.care.streakDays+' day(s)</b></div>'+
+    '<div>Longest streak so far: <b>'+state.care.maxStreak+' day(s)</b></div>'+
+    '<div>Most used module: <b>'+names[most]+'</b></div>'+
+    '<div>Least used module: <b>'+names[least]+'</b></div>';
+  document.getElementById('recap-modal').removeAttribute('hidden');
+  state.recap.lastShownWeek = wk;
+  save();
+}
+
+/* ---------- Render all ---------- */
+function renderAll(){
+  renderPet();
+  renderMorning();
+  renderWindDown();
+  renderTasks();
+  renderWater();
+  renderFocus();
+  renderMood();
+  renderCollectibles();
+}
+
+/* ---------- Settings ---------- */
+function applySettings(){
+  document.documentElement.setAttribute('data-theme', state.settings.theme);
+  document.documentElement.setAttribute('data-mode', state.settings.darkMode ? 'dark' : 'light');
+  document.body.classList.toggle('reduce-motion', !!state.settings.reduceMotion);
+  applyModuleOrder();
+}
+function applyModuleOrder(){
+  const order = state.settings.moduleOrder || [];
+  order.forEach((id, i)=>{
+    const el = document.getElementById(id);
+    if(el) el.style.order = i;
+  });
+}
+
+/* ---------- Panel reordering ---------- */
+let draggedModuleId = null;
+function enterReorderMode(){
+  closeSettings();
+  const grid = document.getElementById('modules-grid');
+  grid.classList.add('reorder-mode');
+  Array.from(grid.children).forEach(section=>{
+    section.draggable = true;
+    section.addEventListener('dragstart', onModuleDragStart);
+    section.addEventListener('dragover', onModuleDragOver);
+    section.addEventListener('dragleave', onModuleDragLeave);
+    section.addEventListener('drop', onModuleDrop);
+    section.addEventListener('dragend', onModuleDragEnd);
+  });
+  document.getElementById('reorder-banner').removeAttribute('hidden');
+}
+function exitReorderMode(){
+  const grid = document.getElementById('modules-grid');
+  grid.classList.remove('reorder-mode');
+  Array.from(grid.children).forEach(section=>{
+    section.draggable = false;
+    section.removeEventListener('dragstart', onModuleDragStart);
+    section.removeEventListener('dragover', onModuleDragOver);
+    section.removeEventListener('dragleave', onModuleDragLeave);
+    section.removeEventListener('drop', onModuleDrop);
+    section.removeEventListener('dragend', onModuleDragEnd);
+    section.classList.remove('dragging','drag-over');
+  });
+  document.getElementById('reorder-banner').setAttribute('hidden','');
+  state.settings.moduleOrder = Array.from(grid.children).map(el=>el.id);
+  save();
+}
+function onModuleDragStart(e){
+  draggedModuleId = this.id;
+  this.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+}
+function onModuleDragOver(e){
+  e.preventDefault();
+  if(this.id !== draggedModuleId) this.classList.add('drag-over');
+}
+function onModuleDragLeave(){
+  this.classList.remove('drag-over');
+}
+function swapElements(a, b){
+  const aNext = a.nextSibling, aParent = a.parentNode;
+  const bNext = b.nextSibling, bParent = b.parentNode;
+  bParent.insertBefore(a, bNext);
+  aParent.insertBefore(b, aNext);
+}
+function onModuleDrop(e){
+  e.preventDefault();
+  this.classList.remove('drag-over');
+  if(!draggedModuleId || this.id === draggedModuleId) return;
+  const grid = document.getElementById('modules-grid');
+  const dragged = document.getElementById(draggedModuleId);
+  swapElements(dragged, this);
+  Array.from(grid.children).forEach((el,i)=>{ el.style.order = i; });
+}
+function onModuleDragEnd(){
+  this.classList.remove('dragging');
+}
+function renderThemeSwatches(){
+  const wrap = document.getElementById('theme-swatches');
+  wrap.innerHTML='';
+  THEMES.forEach(t=>{
+    const btn = document.createElement('button');
+    btn.type='button';
+    btn.className='theme-swatch'+(state.settings.theme===t.id?' active':'');
+    btn.style.background = t.swatch;
+    btn.title = t.name;
+    btn.addEventListener('click', ()=>{
+      state.settings.theme = t.id;
+      save();
+      applySettings();
+      renderThemeSwatches();
+    });
+    wrap.appendChild(btn);
+  });
+}
+function renderSettingsForm(){
+  renderThemeSwatches();
+  document.getElementById('dark-mode-toggle').checked = !!state.settings.darkMode;
+  document.getElementById('reduce-motion-toggle').checked = !!state.settings.reduceMotion;
+  document.getElementById('checkins-enabled-toggle').checked = !!state.settings.checkinsEnabled;
+  document.getElementById('checkins-per-day').value = state.settings.checkinsPerDay;
+  document.getElementById('special-moments-toggle').checked = !!state.settings.specialMomentsEnabled;
+  document.getElementById('settings-error').textContent = '';
+  document.getElementById('settings-success').textContent = '';
+}
+function openSettings(){
+  renderSettingsForm();
+  document.getElementById('settings-modal').removeAttribute('hidden');
+}
+function closeSettings(){
+  document.getElementById('settings-modal').setAttribute('hidden','');
+}
+async function onChangePassword(){
+  const errorEl = document.getElementById('settings-error');
+  const successEl = document.getElementById('settings-success');
+  errorEl.textContent=''; successEl.textContent='';
+  const current = document.getElementById('settings-current-password').value;
+  const next = document.getElementById('settings-new-password').value;
+  const next2 = document.getElementById('settings-new-password2').value;
+  const hash = await hashPassword(current, currentProfile.salt);
+  if(hash !== currentProfile.hash){ errorEl.textContent = 'Current password is incorrect.'; return; }
+  if(!next || next.length<4){ errorEl.textContent = 'New password should be at least 4 characters.'; return; }
+  if(next !== next2){ errorEl.textContent = "New passwords don't match."; return; }
+  const newSalt = randomSalt();
+  const newHash = await hashPassword(next, newSalt);
+  currentProfile.salt = newSalt;
+  currentProfile.hash = newHash;
+  const profiles = getProfiles();
+  const idx = profiles.findIndex(p=>p.id===currentProfile.id);
+  if(idx!==-1){ profiles[idx] = currentProfile; saveProfiles(profiles); }
+  document.getElementById('settings-current-password').value='';
+  document.getElementById('settings-new-password').value='';
+  document.getElementById('settings-new-password2').value='';
+  successEl.textContent = 'Password updated.';
+}
+function onExportData(){
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'daybuddy_'+currentProfile.id+'_backup.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+function onImportData(file){
+  const errorEl = document.getElementById('settings-error');
+  const successEl = document.getElementById('settings-success');
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    try{
+      const parsed = JSON.parse(reader.result);
+      const fresh = defaultState();
+      state = Object.assign(fresh, parsed, {
+        pet: Object.assign(fresh.pet, parsed.pet),
+        care: Object.assign(fresh.care, parsed.care),
+        moduleStats: Object.assign(fresh.moduleStats, parsed.moduleStats),
+        morning: Object.assign(fresh.morning, parsed.morning),
+        windDown: Object.assign(fresh.windDown, parsed.windDown),
+        tasks: Object.assign(fresh.tasks, parsed.tasks),
+        water: Object.assign(fresh.water, parsed.water),
+        focus: Object.assign(fresh.focus, parsed.focus),
+        mood: Object.assign(fresh.mood, parsed.mood),
+        collectibles: Object.assign(fresh.collectibles, parsed.collectibles),
+        checkins: Object.assign(fresh.checkins, parsed.checkins),
+        recap: Object.assign(fresh.recap, parsed.recap),
+        settings: Object.assign(fresh.settings, parsed.settings),
+        creature: Object.assign(fresh.creature, parsed.creature),
+        collection: Object.assign(fresh.collection, parsed.collection, {
+          discovered: Object.assign(fresh.collection.discovered, parsed.collection && parsed.collection.discovered)
+        })
+      });
+      save();
+      applySettings();
+      renderSettingsForm();
+      renderAll();
+      successEl.textContent = 'Data imported.';
+    }catch(e){
+      errorEl.textContent = "Couldn't read that file, is it a DayBuddy backup?";
+    }
+  };
+  reader.readAsText(file);
+}
+
+/* ---------- Creature Gallery ---------- */
+function renderGallery(){
+  const grid = document.getElementById('gallery-grid');
+  grid.innerHTML = '';
+  const currentIdx = stageIndex(state);
+  SPECIES.forEach(sp=>{
+    const isCurrent = sp.id === state.creature.speciesId;
+    const discoveredMax = isCurrent ? Math.max(state.collection.discovered[sp.id]||0, currentIdx>0?currentIdx:0) : (state.collection.discovered[sp.id]||0);
+    const card = document.createElement('div');
+    if(discoveredMax<=0 && !isCurrent){
+      card.className = 'gallery-card mystery';
+      card.innerHTML = '<div class="gc-mystery-icon">❔</div><div class="gc-name">???</div>';
+      grid.appendChild(card);
+      return;
+    }
+    card.className = 'gallery-card';
+    const testMode = currentProfile && isTestAccount(currentProfile);
+    const previewing = testMode && state.testStageOverride!=null && isCurrent;
+    let stagesHtml = '<div class="gc-stages">';
+    for(let s=0; s<4; s++){
+      let inner;
+      let unlocked = s<=discoveredMax;
+      if(s===0) inner = eggSVG(sp, 0.4);
+      else if(unlocked) inner = creatureSVG(sp, s-1, {vis:'awake', scale:0.42, small:true});
+      else inner = creatureSVG(sp, s-1, {silhouette:true, scale:0.42, small:true});
+      const isPreviewed = previewing && state.testStageOverride===s;
+      if(testMode && unlocked){
+        stagesHtml += '<button class="gc-stage-btn'+(isPreviewed?' active':'')+'" data-species-id="'+sp.id+'" data-stage="'+s+'" title="'+STAGES[s].name+'">'+inner+'</button>';
+      } else {
+        stagesHtml += '<div>'+inner+'</div>';
+      }
+    }
+    stagesHtml += '</div>';
+    const actionHtml = isCurrent
+      ? '<div class="gc-active">'+(previewing?'Previewing '+STAGES[state.testStageOverride].name:'Currently active')+'</div>'
+      : '<button class="gc-switch-btn" data-species-id="'+sp.id+'">Switch to this one</button>';
+    card.innerHTML = '<div class="gc-name">'+escapeHtml(sp.name)+(isCurrent?' 🏠':'')+'</div>'+stagesHtml+actionHtml;
+    grid.appendChild(card);
+  });
+
+  const hatchBtn = document.getElementById('gallery-hatch-btn');
+  const hint = document.getElementById('gallery-hatch-hint');
+  if(currentIdx>=3){
+    hatchBtn.disabled = false;
+    hint.textContent = 'Your buddy is fully grown! You can start raising a new creature whenever you like.';
+  } else {
+    hatchBtn.disabled = true;
+    hint.textContent = "Raise your current buddy to Elder to unlock a new egg.";
+  }
+
+  const previewRow = document.getElementById('gallery-preview-row');
+  if(currentProfile && isTestAccount(currentProfile)){
+    previewRow.removeAttribute('hidden');
+    document.getElementById('gallery-preview-clear-btn').disabled = state.testStageOverride==null;
+  } else {
+    previewRow.setAttribute('hidden','');
+  }
+}
+function openGallery(){
+  renderGallery();
+  document.getElementById('gallery-modal').removeAttribute('hidden');
+}
+function closeGallery(){
+  document.getElementById('gallery-modal').setAttribute('hidden','');
+}
+function hatchNewEgg(){
+  if(stageIndex(state)<3) return;
+  if(!confirm("Start raising a brand new creature? Your current buddy's final form stays saved in the gallery.")) return;
+  const undiscovered = SPECIES.filter(s=>!state.collection.discovered[s.id] && s.id!==state.creature.speciesId);
+  const pool = undiscovered.length ? undiscovered : SPECIES.filter(s=>s.id!==state.creature.speciesId);
+  const next = pool[Math.floor(Math.random()*pool.length)] || SPECIES[Math.floor(Math.random()*SPECIES.length)];
+  state.care.fullDaysTotal = 0;
+  state.care.streakDays = 0;
+  state.dailyLog = {};
+  state.creature = { speciesId: next.id, hatchedAt: Date.now() };
+  save();
+  renderGallery();
+  renderAll();
+  speak(pick('unlockItem') + " A brand new egg... who could it be?");
+}
+function switchToSpecies(speciesId){
+  if(speciesId === state.creature.speciesId) return;
+  const sp = speciesOf(speciesId);
+  state.creature = { speciesId: sp.id, hatchedAt: Date.now() };
+  state.testStageOverride = null;
+  recordDiscovery();
+  save();
+  renderGallery();
+  renderAll();
+  speak("Hey there again, " + sp.name + "!");
+}
+function previewStage(speciesId, stageIdx){
+  if(!currentProfile || !isTestAccount(currentProfile)) return;
+  if(speciesId !== state.creature.speciesId){
+    state.creature = { speciesId: speciesId, hatchedAt: Date.now() };
+  }
+  state.testStageOverride = stageIdx;
+  save();
+  renderGallery();
+  renderAll();
+}
+function clearStagePreview(){
+  state.testStageOverride = null;
+  save();
+  renderGallery();
+  renderAll();
+}
+
+/* ---------- Ticking ---------- */
+function tick(){
+  applyTimeDecay();
+  checkCheckins();
+  maybeSpecialMoment();
+  save();
+  renderPet();
+}
+
+/* ---------- Init ---------- */
+function init(){
+  rolloverDayIfNeeded();
+  applyTimeDecay();
+  scheduleCheckinsForToday();
+
+  document.getElementById('task-add').addEventListener('click', onTaskAdd);
+  document.getElementById('task-input').addEventListener('keydown', e=>{ if(e.key==='Enter') onTaskAdd(); });
+  document.getElementById('water-log').addEventListener('click', onWaterLog);
+  document.getElementById('focus-start').addEventListener('click', onFocusStart);
+  document.getElementById('focus-pause').addEventListener('click', onFocusPause);
+  document.getElementById('focus-reset').addEventListener('click', onFocusReset);
+  document.getElementById('focus-duration').addEventListener('change', e=>{
+    state.focus.duration = parseInt(e.target.value,10);
+    if(!state.focus.sessionActive) state.focus.remaining=0;
+    save(); renderFocus();
+  });
+  document.getElementById('recap-close').addEventListener('click', ()=>{
+    document.getElementById('recap-modal').setAttribute('hidden','');
+  });
+  document.getElementById('switch-profile-btn').addEventListener('click', ()=>{
+    localStorage.removeItem(CURRENT_PROFILE_KEY);
+    location.reload();
+  });
+  document.getElementById('morning-customize-btn').addEventListener('click', openMorningCustomize);
+  document.getElementById('morning-customize-save').addEventListener('click', saveMorningCustomize);
+  document.getElementById('morning-customize-cancel').addEventListener('click', ()=>{
+    document.getElementById('morning-customize-modal').setAttribute('hidden','');
+  });
+
+  document.getElementById('gallery-open-btn').addEventListener('click', openGallery);
+  document.getElementById('gallery-x-btn').addEventListener('click', closeGallery);
+  document.getElementById('gallery-hatch-btn').addEventListener('click', hatchNewEgg);
+  document.getElementById('gallery-grid').addEventListener('click', e=>{
+    const switchBtn = e.target.closest('.gc-switch-btn');
+    if(switchBtn){ switchToSpecies(switchBtn.dataset.speciesId); return; }
+    const stageBtn = e.target.closest('.gc-stage-btn');
+    if(stageBtn) previewStage(stageBtn.dataset.speciesId, parseInt(stageBtn.dataset.stage,10));
+  });
+  document.getElementById('gallery-preview-clear-btn').addEventListener('click', clearStagePreview);
+  document.getElementById('settings-open-btn').addEventListener('click', openSettings);
+  document.getElementById('settings-close-btn').addEventListener('click', closeSettings);
+  document.getElementById('settings-x-btn').addEventListener('click', closeSettings);
+  document.getElementById('dark-mode-toggle').addEventListener('change', e=>{
+    state.settings.darkMode = e.target.checked; save(); applySettings();
+  });
+  document.getElementById('reduce-motion-toggle').addEventListener('change', e=>{
+    state.settings.reduceMotion = e.target.checked; save(); applySettings();
+  });
+  document.getElementById('reorder-panels-btn').addEventListener('click', enterReorderMode);
+  document.getElementById('reorder-done-btn').addEventListener('click', exitReorderMode);
+  document.getElementById('checkins-enabled-toggle').addEventListener('change', e=>{
+    state.settings.checkinsEnabled = e.target.checked;
+    if(e.target.checked) scheduleCheckinsForToday();
+    save();
+  });
+  document.getElementById('checkins-per-day').addEventListener('change', e=>{
+    state.settings.checkinsPerDay = clamp(parseInt(e.target.value,10)||3, 1, 6);
+    state.checkins.todayTimes = [];
+    state.checkins.fired = [];
+    scheduleCheckinsForToday();
+    save();
+  });
+  document.getElementById('special-moments-toggle').addEventListener('change', e=>{
+    state.settings.specialMomentsEnabled = e.target.checked; save();
+  });
+  document.getElementById('settings-change-password-btn').addEventListener('click', onChangePassword);
+  document.getElementById('settings-export-btn').addEventListener('click', onExportData);
+  document.getElementById('settings-import-btn').addEventListener('click', ()=>{
+    document.getElementById('settings-import-file').click();
+  });
+  document.getElementById('settings-import-file').addEventListener('change', e=>{
+    if(e.target.files[0]) onImportData(e.target.files[0]);
+    e.target.value = '';
+  });
+  document.getElementById('settings-reset-btn').addEventListener('click', ()=>{
+    if(confirm('This will erase your DayBuddy progress for this account. Continue?')){
+      localStorage.removeItem(STORAGE_KEY);
+      location.reload();
+    }
+  });
+
+  renderAll();
+
+  if(state.pendingMissedDayMsg){
+    speak(pick('missedDay'));
+    state.pendingMissedDayMsg = false;
+    save();
+  } else {
+    speak(pick(getVisualState()==='asleep' ? 'windDownComplete' : 'idleDefault'));
+  }
+
+  if(state.focus.sessionActive) startFocusTicker();
+
+  setInterval(tick, 60000);
+  setInterval(()=>{ if(state.focus.sessionActive) renderFocus(); }, 1000);
+  setInterval(()=>{ rolloverDayIfNeeded(); }, 60000);
+  setInterval(()=>{
+    const trait = dominantTrait();
+    if(trait && Math.random()<0.3){ speak(pick(TRAIT_IDLE_POOL[trait])); }
+    else if(Math.random()<0.15){ speak(pick('idleDefault')); }
+  }, 45000);
+
+  setTimeout(maybeShowRecap, 1500);
+}
+
+document.addEventListener('DOMContentLoaded', ()=>{
+  const currentId = localStorage.getItem(CURRENT_PROFILE_KEY);
+  const profile = currentId ? getProfiles().find(p=>p.id===currentId) : null;
+  if(profile){
+    startApp(profile);
+  } else {
+    showLoginScreen();
+  }
+});
+})();
+</script>
+</body>
+</html>
