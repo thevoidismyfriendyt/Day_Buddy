@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" id="theme-color-meta" content="#fdf6ec">
 <title>DayBuddy</title>
 <style>
   :root{
@@ -44,6 +45,7 @@
     background:linear-gradient(180deg,var(--bg-top),var(--bg-bottom) 60%);
     min-height:100vh;
     padding-bottom:60px;
+    padding-top:env(safe-area-inset-top);
     transition:background .3s ease, color .3s ease;
   }
   body.reduce-motion *{animation:none !important;}
@@ -300,6 +302,25 @@
   }
   .gallery-box h3{margin-top:0;}
   .gallery-sub{color:var(--ink-soft);font-size:0.85rem;margin-top:-6px;}
+
+  #egg-picker-modal{
+    position:fixed;inset:0;background:rgba(30,25,20,0.55);
+    display:flex;align-items:center;justify-content:center;z-index:70;padding:16px;
+  }
+  #egg-picker-modal[hidden]{display:none;}
+  .egg-picker-box{
+    background:var(--card);color:var(--ink);border-radius:20px;padding:22px 24px;max-width:560px;width:100%;
+    max-height:88vh;overflow-y:auto;box-shadow:0 12px 40px rgba(0,0,0,0.3);text-align:center;
+  }
+  .egg-picker-box h3{margin-top:0;}
+  .egg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px;margin:18px 0 4px;}
+  .egg-choice{
+    border:2px solid var(--card-border);border-radius:16px;padding:8px 4px 10px;cursor:pointer;background:var(--accent-soft);
+    transition:transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+  }
+  .egg-choice:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:0 6px 16px rgba(0,0,0,0.12);}
+  .egg-choice svg{width:64px;height:64px;}
+  .egg-choice .egg-label{font-size:0.72rem;color:var(--ink-soft);margin-top:2px;}
   .gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px;margin:16px 0;}
   .gallery-card{
     border:1px solid var(--card-border);border-radius:14px;padding:10px 8px;text-align:center;background:var(--accent-soft);
@@ -598,6 +619,14 @@
   </div>
 </div>
 
+<div id="egg-picker-modal" hidden>
+  <div class="egg-picker-box">
+    <h3 id="egg-picker-title">🥚 Choose your first egg</h3>
+    <p class="gallery-sub" id="egg-picker-sub">Each egg holds a different little creature. Tap one to begin!</p>
+    <div class="egg-grid" id="egg-grid"></div>
+  </div>
+</div>
+
 <script>
 (function(){
 'use strict';
@@ -753,7 +782,7 @@ function defaultState(){
     pendingMissedDayMsg:false,
     settings:{ theme:'mint', darkMode:false, reduceMotion:false, checkinsEnabled:true, checkinsPerDay:3, specialMomentsEnabled:true,
       moduleOrder:['module-morning','module-windDown','module-tasks','module-water','module-focus','module-mood'] },
-    creature:{ speciesId: SPECIES[Math.floor(Math.random()*SPECIES.length)].id, hatchedAt: Date.now() },
+    creature:{ speciesId: null, hatchedAt: null },
     collection:{ discovered:{} }
   };
 }
@@ -815,6 +844,9 @@ function unlockEverythingForTestAccount(){
   });
   state.collectibles.unlocked = COLLECTIBLES.map(c=>c.id);
   SPECIES.forEach(s=>{ state.collection.discovered[s.id] = 3; });
+  if(!state.creature.speciesId){
+    state.creature = { speciesId: SPECIES[Math.floor(Math.random()*SPECIES.length)].id, hatchedAt: Date.now() };
+  }
   save();
 }
 let currentProfile = null;
@@ -828,10 +860,14 @@ async function startApp(profile){
   state = mergeWithDefaults(data);
   if(isTestAccount(profile)) unlockEverythingForTestAccount();
   document.getElementById('login-screen').setAttribute('hidden','');
-  document.getElementById('app').removeAttribute('hidden');
   document.getElementById('current-profile-name').textContent = profile.name;
   applySettings();
-  init();
+  if(!state.creature.speciesId){
+    openEggPicker('first');
+  } else {
+    document.getElementById('app').removeAttribute('hidden');
+    init();
+  }
 }
 function showAuthTab(tab){
   const isLogin = tab==='login';
@@ -1662,6 +1698,12 @@ function applySettings(){
   document.documentElement.setAttribute('data-mode', state.settings.darkMode ? 'dark' : 'light');
   document.body.classList.toggle('reduce-motion', !!state.settings.reduceMotion);
   applyModuleOrder();
+  updateThemeColorMeta();
+}
+function updateThemeColorMeta(){
+  const bgTop = getComputedStyle(document.documentElement).getPropertyValue('--bg-top').trim();
+  const meta = document.getElementById('theme-color-meta');
+  if(meta && bgTop) meta.setAttribute('content', bgTop);
 }
 function applyModuleOrder(){
   const order = state.settings.moduleOrder || [];
@@ -1897,20 +1939,57 @@ function openGallery(){
 function closeGallery(){
   document.getElementById('gallery-modal').setAttribute('hidden','');
 }
+let eggPickerMode = 'first';
+function openEggPicker(mode){
+  eggPickerMode = mode || 'first';
+  const title = document.getElementById('egg-picker-title');
+  const sub = document.getElementById('egg-picker-sub');
+  if(eggPickerMode==='first'){
+    title.textContent = '🥚 Choose your first egg';
+    sub.textContent = 'Each egg holds a different little creature. Tap one to begin!';
+  } else {
+    title.textContent = '🥚 Choose your next egg';
+    sub.textContent = 'Your buddy is all grown up. Pick a new egg to raise next!';
+  }
+  const grid = document.getElementById('egg-grid');
+  grid.innerHTML = '';
+  SPECIES.forEach(sp=>{
+    const discovered = (state.collection.discovered[sp.id]||0) >= 3;
+    const label = discovered ? escapeHtml(sp.name) : '???';
+    const btn = document.createElement('button');
+    btn.className = 'egg-choice';
+    btn.dataset.speciesId = sp.id;
+    btn.innerHTML = eggSVG(sp, 0.62) + '<div class="egg-label">'+label+'</div>';
+    grid.appendChild(btn);
+  });
+  document.getElementById('egg-picker-modal').removeAttribute('hidden');
+}
+function chooseEgg(speciesId){
+  const sp = speciesOf(speciesId);
+  if(!sp) return;
+  if(eggPickerMode==='next'){
+    state.care.fullDaysTotal = 0;
+    state.care.streakDays = 0;
+    state.dailyLog = {};
+  }
+  state.testStageOverride = null;
+  state.creature = { speciesId: sp.id, hatchedAt: Date.now() };
+  save();
+  document.getElementById('egg-picker-modal').setAttribute('hidden','');
+  const wasFirst = eggPickerMode==='first';
+  document.getElementById('app').removeAttribute('hidden');
+  if(wasFirst && !appInitialized){
+    init();
+  } else {
+    renderAll();
+  }
+  speak(pick('unlockItem') + " A brand new egg... I wonder who's inside!");
+}
 function hatchNewEgg(){
   if(stageIndex(state)<3) return;
   if(!confirm("Start raising a brand new creature? Your current buddy's final form stays saved in the gallery.")) return;
-  const undiscovered = SPECIES.filter(s=>!state.collection.discovered[s.id] && s.id!==state.creature.speciesId);
-  const pool = undiscovered.length ? undiscovered : SPECIES.filter(s=>s.id!==state.creature.speciesId);
-  const next = pool[Math.floor(Math.random()*pool.length)] || SPECIES[Math.floor(Math.random()*SPECIES.length)];
-  state.care.fullDaysTotal = 0;
-  state.care.streakDays = 0;
-  state.dailyLog = {};
-  state.creature = { speciesId: next.id, hatchedAt: Date.now() };
-  save();
-  renderGallery();
-  renderAll();
-  speak(pick('unlockItem') + " A brand new egg... who could it be?");
+  closeGallery();
+  openEggPicker('next');
 }
 function switchToSpecies(speciesId){
   if(speciesId === state.creature.speciesId) return;
@@ -1950,7 +2029,9 @@ function tick(){
 }
 
 /* ---------- Init ---------- */
+let appInitialized = false;
 function init(){
+  appInitialized = true;
   rolloverDayIfNeeded();
   applyTimeDecay();
   scheduleCheckinsForToday();
@@ -2060,6 +2141,10 @@ function init(){
 }
 
 document.addEventListener('DOMContentLoaded', async ()=>{
+  document.getElementById('egg-grid').addEventListener('click', e=>{
+    const btn = e.target.closest('.egg-choice');
+    if(btn) chooseEgg(btn.dataset.speciesId);
+  });
   try{
     const res = await fetch('/api/me', {credentials:'same-origin'});
     if(res.ok){
