@@ -996,12 +996,26 @@ function rolloverDayIfNeeded(){
   Object.keys(state.moduleStats).forEach(k=>{ state.moduleStats[k].recentCount *= 0.9; });
   state.morning.checked = {};
   state.windDown.checked = {};
+  state.tasks.items = [];
   state.water.todayCount = 0;
   state.checkins.todayTimes = [];
   state.checkins.fired = [];
   state.currentDate = today;
+  scheduleCheckinsForToday();
   checkUnlocks();
   save();
+  if(appInitialized) renderAll();
+}
+let midnightTimer = null;
+function scheduleMidnightReset(){
+  if(midnightTimer) clearTimeout(midnightTimer);
+  const now = new Date();
+  const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()+1, 0, 0, 2, 0);
+  const ms = Math.max(1000, nextMidnight - now);
+  midnightTimer = setTimeout(()=>{
+    rolloverDayIfNeeded();
+    scheduleMidnightReset();
+  }, ms);
 }
 
 /* ---------- Personality drift ---------- */
@@ -2130,7 +2144,8 @@ function init(){
 
   setInterval(tick, 60000);
   setInterval(()=>{ if(state.focus.sessionActive) renderFocus(); }, 1000);
-  setInterval(()=>{ rolloverDayIfNeeded(); }, 60000);
+  setInterval(()=>{ rolloverDayIfNeeded(); }, 60000); // fallback poll if the midnight timer is throttled/suspended
+  scheduleMidnightReset();
   setInterval(()=>{
     const trait = dominantTrait();
     if(trait && Math.random()<0.3){ speak(pick(TRAIT_IDLE_POOL[trait])); }
