@@ -145,7 +145,9 @@ app.put('/api/state', requireAuth, (req, res) => {
   res.json({ ok: true });
 });
 
-app.use(express.static(__dirname));
-app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
+// Serve only index.html — never the whole project directory (that would leak
+// server.js, package.json, and the SQLite database itself, including every
+// account's password hash, to anyone who requests it by name).
+app.get(['/', '/index.html'], (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 
 app.listen(PORT, () => console.log('DayBuddy server listening on port ' + PORT));
